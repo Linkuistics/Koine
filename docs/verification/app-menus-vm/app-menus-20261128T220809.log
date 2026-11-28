@@ -1,0 +1,38 @@
+
+== Start a clean VM (koine-verify-47748)
+waiting for a macOS guest slot: request r-fd7d2000, place 1, 1 waiter, slots held by no VM
+Setting guest display resolution to 1920x1080 px...
+  set-display-mode: switched main display to 1920x1080 pt @ 1x (1920x1080 px, modeID 10)
+VNC size wait: the first session read 1280x720. Session 2 read 1920x1080 after 0.26 s.
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Gatekeeper: assessments enabled
+alpha.txt
+beta.txt
+front.txt
+gamma.txt
+
+== Start the apps
+front app: Finder (pid 374)
+front app: Safari (pid 627)
+front app: Zed (pid 675)
+front app: Zotero (pid 720)
+front app: Obsidian (pid 734)
+front app: TextEdit (pid 774)
+27.0.1
+/Applications/Safari.app 27.0.1
+/System/Applications/TextEdit.app 1.21
+/Applications/Zed.app 1.30.2
+/Applications/Zotero.app 10.0.6
+/Applications/Obsidian.app 1.14.5
+no permission dialog: start
+
+== Read each menu bar in the background, with TextEdit in front
+
+== Read Safari in the background (first read)
+witness: {"trusted":true,"observer":0,"registered":[0],"samples":693,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Safari","ms":5010.3999999999996,"items":0,"itemErrors":0,"menuBarAXError":-25204,"top":[],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Safari-background-1
+jq: error (at <stdin>:1): null (null) and null (null) cannot be subtracted

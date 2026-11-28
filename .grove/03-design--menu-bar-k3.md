@@ -14,6 +14,10 @@ durable documents that the root brief's "Docs" item names.
   `docs/design/input-operations.graphql`. `task design:app-input-check` checks
   them. `docs/specs/app-input.md` is the contract that it wrote.
 - The verification record of `menu-probe-k2` holds the evidence of the probe.
+- The running log of `menu-probe-k2` records Antony's decision on disabled
+  items. In the background, several apps disable window and document items.
+  Koine refuses such an item and adds no activation. A client brings the app
+  forward with the desktop focus operation first.
 - `Providers/InputProvider/schema.graphql` shows target capture with the
   process identity `{ pid, startedAt }`, and a receipt.
 - `Sources/KoineCore/CapabilityDisclosures.swift` holds the served disclosure

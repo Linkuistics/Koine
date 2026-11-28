@@ -200,6 +200,14 @@ tasks:
       - shfmt -d -i 4 scripts/vm-check-keystroke-route.sh
       - scripts/vm-check-keystroke-route.sh
 
+  fixture:app-menus-vm:
+    desc: Probe the app menu bar through public Accessibility in a clone of the prepared launcher image (task launchers:prepare) with the signed app menu probe and menu witness - reads of Safari, Finder, TextEdit, Zed, Zotero and Obsidian in the background and in front with no menu opened and no front change; submenus with no items; the Apple menu; the item attributes; read times; presses in Safari, Finder and TextEdit with another app in front; a held Open Recent entry that TextEdit replaces; two Safari windows of one title under CFEqual; and About This Mac (docs/verification/app-menus-vm.md; never on the host, never a system action). Exit 3 means a top-level menu listed no items, 5 a press that did not act in the background (stop and ask Antony for both), 4 a permission dialog, and 6 a read that was not passive
+    cmds:
+      - bash -n scripts/vm-check-app-menus.sh
+      - shellcheck -x scripts/vm-check-app-menus.sh
+      - shfmt -d -i 4 scripts/vm-check-app-menus.sh
+      - scripts/vm-check-app-menus.sh
+
   fixture:private-ax:
     desc: Build and sign the private AX PID-recycling diagnostic (execute only in a TestAnyware VM)
     cmds:

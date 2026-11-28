@@ -1,0 +1,128 @@
+
+== Start a clean VM (koine-verify-67874)
+waiting for a macOS guest slot: request r-765b06c4, place 1, 1 waiter, slots held by no VM
+Setting guest display resolution to 1920x1080 px...
+  set-display-mode: switched main display to 1920x1080 pt @ 1x (1920x1080 px, modeID 10)
+VNC size wait: the first session read 1280x720. Session 2 read 1920x1080 after 0.26 s.
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Gatekeeper: assessments enabled
+alpha.txt
+beta.txt
+front.txt
+gamma.txt
+
+== Start the apps
+front app: Finder (pid 377)
+front app: Safari (pid 926)
+front app: Zed (pid 951)
+front app: Zotero (pid 1119)
+front app: Obsidian (pid 1128)
+front app: TextEdit (pid 1137)
+27.0.1
+/Applications/Safari.app 27.0.1
+/System/Applications/TextEdit.app 1.21
+/Applications/Zed.app 1.30.2
+/Applications/Zotero.app 10.0.6
+/Applications/Obsidian.app 1.14.5
+no permission dialog: start
+
+== Read each menu bar in the background, with TextEdit in front
+
+== Read Safari in the background (first read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":1193,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Safari","ms":1947.8,"items":386,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Safari (22)","2 File (28)","3 Edit (27)","4 View (32)","5 History (15)","6 Bookmarks (16)","7 Window (29)","8 Help (3)"],"topLevelWithNoItems":[],"emptySubmenus":["History>Recently Closed"]}
+PASSIVE: Safari-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":926,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"Safari","identifier":"_NS:1295","subrole":null,"ownerPid":926,"frame":[43,0,59,30]},"appleOnlyNames":[],"appOnlyNames":["AXIdentifier"]}
+{"attributeCounts":{"AXEnabled":386,"AXIdentifier":331,"AXMenuItemCmdChar":91,"AXMenuItemCmdGlyph":7,"AXMenuItemCmdModifiers":386,"AXMenuItemCmdVirtualKey":19,"AXMenuItemPrimaryUIElement":385,"AXRole":386,"AXRoleDescription":386,"AXTitle":291},"supportedNames":{"AXChildren":193,"AXDescription":2,"AXEnabled":193,"AXFrame":193,"AXIdentifier":168,"AXMenuItemCmdChar":193,"AXMenuItemCmdGlyph":193,"AXMenuItemCmdModifiers":193,"AXMenuItemCmdVirtualKey":193,"AXMenuItemMarkChar":193,"AXMenuItemPrimaryUIElement":193,"AXParent":193,"AXPosition":193,"AXRole":193,"AXSelected":193,"AXServesAsTitleForUIElements":193,"AXSize":193,"AXSubrole":193,"AXTitle":193,"AXTopLevelUIElement":193},"alternates":0,"alternateExamples":[],"primaryIsItself":385,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":95}}
+
+== Read Finder in the background (first read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":27,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Finder","ms":222.40000000000001,"items":277,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Finder (12)","2 File (44)","3 Edit (21)","4 View (28)","5 Go (25)","6 Window (24)","7 Help (2)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Finder-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":377,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"Finder","identifier":"_NS:1090","subrole":null,"ownerPid":377,"frame":[43,0,62,30]},"appleOnlyNames":[],"appOnlyNames":["AXIdentifier"]}
+{"attributeCounts":{"AXEnabled":277,"AXIdentifier":250,"AXMenuItemCmdChar":113,"AXMenuItemCmdGlyph":13,"AXMenuItemCmdModifiers":277,"AXMenuItemCmdVirtualKey":25,"AXMenuItemMarkChar":2,"AXMenuItemPrimaryUIElement":276,"AXRole":277,"AXRoleDescription":277,"AXTitle":230},"supportedNames":{"AXChildren":177,"AXEnabled":177,"AXFrame":177,"AXIdentifier":164,"AXMenuItemCmdChar":176,"AXMenuItemCmdGlyph":176,"AXMenuItemCmdModifiers":176,"AXMenuItemCmdVirtualKey":176,"AXMenuItemMarkChar":176,"AXMenuItemPrimaryUIElement":176,"AXParent":177,"AXPosition":177,"AXRole":177,"AXSelected":176,"AXServesAsTitleForUIElements":176,"AXSize":177,"AXSubrole":177,"AXTitle":177,"AXTopLevelUIElement":177},"alternates":0,"alternateExamples":[],"primaryIsItself":276,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":46,"role=AXMenuItem subrole=[\"axError\": -25212] enabled=true":1}}
+
+== Read Zed in the background (first read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":29,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Zed","ms":335.60000000000002,"items":247,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Zed (15)","2 File (16)","3 Edit (16)","4 Selection (15)","5 View (22)","6 Go (18)","7 Run (14)","8 Window (11)","9 Help (13)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Zed-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":951,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"Zed","identifier":null,"subrole":null,"ownerPid":951,"frame":[43,0,46,30]},"appleOnlyNames":[],"appOnlyNames":[]}
+{"attributeCounts":{"AXEnabled":247,"AXIdentifier":181,"AXMenuItemCmdChar":86,"AXMenuItemCmdGlyph":25,"AXMenuItemCmdModifiers":247,"AXMenuItemCmdVirtualKey":37,"AXMenuItemPrimaryUIElement":246,"AXRole":247,"AXRoleDescription":247,"AXTitle":202},"supportedNames":{"AXChildren":161,"AXEnabled":161,"AXFrame":161,"AXIdentifier":119,"AXMenuItemCmdChar":161,"AXMenuItemCmdGlyph":161,"AXMenuItemCmdModifiers":161,"AXMenuItemCmdVirtualKey":161,"AXMenuItemMarkChar":161,"AXMenuItemPrimaryUIElement":161,"AXParent":161,"AXPosition":161,"AXRole":161,"AXSelected":161,"AXServesAsTitleForUIElements":161,"AXSize":161,"AXSubrole":161,"AXTitle":161,"AXTopLevelUIElement":161},"alternates":0,"alternateExamples":[],"primaryIsItself":246,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":45}}
+
+== Read Zotero in the background (first read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":1049,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Zotero","ms":381.10000000000002,"items":320,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Zotero (11)","2 File (16)","3 Edit (12)","4 View (13)","5 Tools (7)","6 Window (12)","7 Help (9)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Zotero-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":1119,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"Zotero","identifier":"_NS:15","subrole":null,"ownerPid":1119,"frame":[43,0,64,30]},"appleOnlyNames":[],"appOnlyNames":["AXIdentifier"]}
+{"attributeCounts":{"AXEnabled":320,"AXIdentifier":269,"AXMenuItemCmdChar":30,"AXMenuItemCmdGlyph":3,"AXMenuItemCmdModifiers":320,"AXMenuItemCmdVirtualKey":15,"AXMenuItemMarkChar":12,"AXMenuItemPrimaryUIElement":319,"AXRole":320,"AXRoleDescription":320,"AXTitle":275},"supportedNames":{"AXChildren":101,"AXEnabled":101,"AXFrame":101,"AXIdentifier":72,"AXMenuItemCmdChar":101,"AXMenuItemCmdGlyph":101,"AXMenuItemCmdModifiers":101,"AXMenuItemCmdVirtualKey":101,"AXMenuItemMarkChar":101,"AXMenuItemPrimaryUIElement":101,"AXParent":101,"AXPosition":101,"AXRole":101,"AXSelected":101,"AXServesAsTitleForUIElements":101,"AXSize":101,"AXSubrole":101,"AXTitle":101,"AXTopLevelUIElement":101},"alternates":0,"alternateExamples":[],"primaryIsItself":319,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":45}}
+
+== Read Obsidian in the background (first read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":30,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Obsidian","ms":433.30000000000001,"items":229,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Obsidian (11)","2 File (16)","3 Edit (19)","4 Insert (16)","5 Format (16)","6 View (22)","7 Window (18)","8 Help (9)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Obsidian-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":1128,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"Obsidian","identifier":null,"subrole":null,"ownerPid":1128,"frame":[43,0,78,30]},"appleOnlyNames":[],"appOnlyNames":[]}
+{"attributeCounts":{"AXEnabled":229,"AXIdentifier":160,"AXMenuItemCmdChar":44,"AXMenuItemCmdGlyph":5,"AXMenuItemCmdModifiers":229,"AXMenuItemCmdVirtualKey":17,"AXMenuItemMarkChar":2,"AXMenuItemPrimaryUIElement":228,"AXRole":229,"AXRoleDescription":229,"AXTitle":184},"supportedNames":{"AXChildren":148,"AXEnabled":148,"AXFrame":148,"AXIdentifier":103,"AXMenuItemCmdChar":148,"AXMenuItemCmdGlyph":148,"AXMenuItemCmdModifiers":148,"AXMenuItemCmdVirtualKey":148,"AXMenuItemMarkChar":148,"AXMenuItemPrimaryUIElement":148,"AXParent":148,"AXPosition":148,"AXRole":148,"AXSelected":148,"AXServesAsTitleForUIElements":148,"AXSize":148,"AXSubrole":148,"AXTitle":148,"AXTopLevelUIElement":148},"alternates":0,"alternateExamples":[],"primaryIsItself":228,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":45}}
+
+== Read TextEdit in the background, with Finder in front (first read)
+front app: Finder (pid 377)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":24,"menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+{"target":"TextEdit","ms":95.599999999999994,"items":286,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 TextEdit (12)","2 File (22)","3 Edit (25)","4 Format (11)","5 View (9)","6 Window (21)","7 Help (1)"],"topLevelWithNoItems":[],"emptySubmenus":["File><<Import From Device - unlocalized>>"]}
+PASSIVE: TextEdit-background-1
+{"apple":{"title":"Apple","identifier":null,"subrole":null,"ownerPid":1137,"frame":[10,0,34,30],"firstItems":["About This Mac","System Information",""]},"firstAppMenu":{"title":"TextEdit","identifier":"_NS:839","subrole":null,"ownerPid":1137,"frame":[43,0,74,30]},"appleOnlyNames":[],"appOnlyNames":["AXIdentifier"]}
+{"attributeCounts":{"AXEnabled":286,"AXIdentifier":251,"AXMenuItemCmdChar":71,"AXMenuItemCmdGlyph":6,"AXMenuItemCmdModifiers":286,"AXMenuItemCmdVirtualKey":18,"AXMenuItemMarkChar":7,"AXMenuItemPrimaryUIElement":285,"AXRole":286,"AXRoleDescription":286,"AXTitle":237},"supportedNames":{"AXChildren":122,"AXEnabled":122,"AXFrame":122,"AXIdentifier":104,"AXMenuItemCmdChar":122,"AXMenuItemCmdGlyph":122,"AXMenuItemCmdModifiers":122,"AXMenuItemCmdVirtualKey":122,"AXMenuItemMarkChar":122,"AXMenuItemPrimaryUIElement":122,"AXParent":122,"AXPosition":122,"AXRole":122,"AXSelected":122,"AXServesAsTitleForUIElements":122,"AXSize":122,"AXSubrole":122,"AXTitle":122,"AXTopLevelUIElement":122},"alternates":0,"alternateExamples":[],"primaryIsItself":285,"untitledItemShapes":{"role=AXMenuItem subrole=[\"axError\": -25212] enabled=false":49}}
+front app: TextEdit (pid 1137)
+
+== Read each menu bar in the background again
+
+== Read Safari in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":3674,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Safari","ms":850.70000000000005,"items":386,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Safari (22)","2 File (28)","3 Edit (27)","4 View (32)","5 History (15)","6 Bookmarks (16)","7 Window (29)","8 Help (3)"],"topLevelWithNoItems":[],"emptySubmenus":["History>Recently Closed"]}
+PASSIVE: Safari-background-2
+
+== Read Finder in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":3082,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Finder","ms":65.400000000000006,"items":264,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Finder (12)","2 File (41)","3 Edit (21)","4 View (27)","5 Go (25)","6 Window (24)","7 Help (2)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Finder-background-2
+
+== Read Zed in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":1526,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Zed","ms":90.900000000000006,"items":247,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Zed (15)","2 File (16)","3 Edit (16)","4 Selection (15)","5 View (22)","6 Go (18)","7 Run (14)","8 Window (11)","9 Help (13)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Zed-background-2
+
+== Read Zotero in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":2043,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Zotero","ms":257.19999999999999,"items":320,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Zotero (11)","2 File (16)","3 Edit (12)","4 View (13)","5 Tools (7)","6 Window (12)","7 Help (9)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Zotero-background-2
+
+== Read Obsidian in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":539,"menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"target":"Obsidian","ms":139.30000000000001,"items":229,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Obsidian (11)","2 File (16)","3 Edit (19)","4 Insert (16)","5 Format (16)","6 View (22)","7 Window (18)","8 Help (9)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Obsidian-background-2
+front app: Finder (pid 377)
+
+== Read TextEdit in the background (second read)
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":28,"menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+{"target":"TextEdit","ms":258.89999999999998,"items":286,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 TextEdit (12)","2 File (22)","3 Edit (25)","4 Format (11)","5 View (9)","6 Window (21)","7 Help (1)"],"topLevelWithNoItems":[],"emptySubmenus":["File><<Import From Device - unlocalized>>"]}
+PASSIVE: TextEdit-background-2
+
+== Read each menu bar with its app in front
+front app: Safari (pid 926)
+
+== Read Safari in front
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":1003,"menuWindows":[],"notifications":[],"fronts":["Safari|Safari"]}
+{"target":"Safari","ms":268.5,"items":365,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Safari (22)","2 File (27)","3 Edit (26)","4 View (31)","5 History (15)","6 Bookmarks (16)","7 Window (29)","8 Help (3)"],"topLevelWithNoItems":[],"emptySubmenus":["History>Recently Closed"]}
+PASSIVE: Safari-front
+front app: Finder (pid 377)
+
+== Read Finder in front
+witness: {"trusted":true,"stoppedBy":"stop","observer":0,"registered":[0],"samples":1470,"menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+{"target":"Finder","ms":61.200000000000003,"items":264,"itemErrors":0,"menuBarAXError":0,"top":["0 Apple (21)","1 Finder (12)","2 File (41)","3 Edit (21)","4 View (27)","5 Go (25)","6 Window (24)","7 Help (2)"],"topLevelWithNoItems":[],"emptySubmenus":[]}
+PASSIVE: Finder-front
+front app: Zed (pid 951)
+
+== Read Zed in front
+guest exec kept timing out: mkdir $HOME/runs/Zed-front.wstarted 2>/dev/null || exit 0; nohup $HOME/MenuWitness watch 951 $HOME/runs/Zed-front.w >/dev/null 2>&1 &
+Process timed out after 30s
