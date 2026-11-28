@@ -238,6 +238,11 @@ event tap, so that macOS switches to that **Mission Control desktop**. It needs
 the desktops first.
 _Avoid_: desktop switch, Space change
 
+**Apple menu**: The menu of macOS whose items act on the whole Mac, such as
+Sleep and Shut Down. Accessibility lists it first in the menu bar of every
+app, but Koine models it apart from the menus of the app.
+_Avoid_: system menu, first menu
+
 <!-- tc: pending because the remaining glossary entries retain their existing conversion boundary -->
 
 **Reference withdrawal**: Permanently making a reference unavailable after
