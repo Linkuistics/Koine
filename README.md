@@ -60,11 +60,15 @@ A client with `input:control` and `desktop:control` calls `inputSwitchSpace` to 
 
 One VM run accepts app input with every configured row of Finder and Safari and one row each of Zed, Zotero and Obsidian. The notarised 0.7.0 bundle passed it too ([record](docs/verification/app-input-vm.md)). In the compatibility pairs, the released 0.6.0 host refuses input 1.0.0 ([record](docs/verification/app-input-compatibility.md)).
 
-Koine 0.8.0 adds the app menu bar, its first menus provider. This tree serves target capture and the two reads, and the presses are pending. A client with `menus:read` calls `menusFrontTarget` or `menusTarget` to capture an app, as app input does. Then it calls `menusAppMenuBar` to read the menus of that app, or `menusAppleMenu` to read the Apple menu in a read of its own. The app can be in front or in the background.
+Koine 0.8.0 adds the app menu bar, its first menus provider. A client with `menus:read` calls `menusFrontTarget` or `menusTarget` to capture an app, as app input does. Then it calls `menusAppMenuBar` to read the menus of that app, or `menusAppleMenu` to read the Apple menu in a read of its own. The app can be in front or in the background.
 
 A read returns every item of each menu at once, as one flat list with a depth for each item. Each item gives its title, whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu.
 
 A read never opens a menu, brings the app to the front or sends a key. So Koine reports a submenu that Accessibility lists with no items as `UNKNOWN`, never as empty. Item titles can name open windows, recent documents and visited web pages, and the Settings window states this reach before a person grants `menus:read`. Koine refuses only itself as a target. The [client guide](docs/client-guide.md#reading-app-menus) describes capture and the two reads.
+
+A client with `menus:control` calls `menusPressItem` to press one item that a read of the app menu bar listed. A client with `menus:control` and `desktop:control` calls `menusPressAppleMenuItem` to press one item of the Apple menu, such as About This Mac. Before a press, Koine reads the item and its menu again. It presses only while the menu lists the item, the app enables it, and every title and shortcut of the menu stays the same. Otherwise the outcome says why Koine pressed nothing, such as `CHANGED` or `DISABLED`.
+
+A press sends no keystroke, and Koine never brings the app to the front. An app in the background disables many window items, so a client focuses a window of the app first, with `desktopFocusWindow`. The app acts as if the user chose the item, destructive items included. The Settings window states this reach before a person grants `menus:control`. The [client guide](docs/client-guide.md#pressing-menu-items) describes the two presses and their outcomes.
 
 Koine 0.4.0 implements the
 [selection of independently updated first-party providers](docs/specs/machine.md#first-party-provider-selection)

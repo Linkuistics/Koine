@@ -1,6 +1,6 @@
-# Menus 1.0.0 contribution as served by this tree: target capture, the read of the app menu bar and the read of the
-# Apple menu, verbatim from docs/design/menus-schema.graphql (the definitions after its header comment). The press
-# operations and their receipts are not served yet. The design file is the contract, and this file is not reworded.
+# Menus 1.0.0 contribution as served by this tree: target capture, the read of the app menu bar, the read of the Apple
+# menu and the two presses, verbatim from docs/design/menus-schema.graphql (the definitions after its header comment).
+# The design file is the contract, and this file is not reworded.
 
 "UTC instant with exactly six fractional second digits, captured from the process start time."
 scalar MenusProcessStart
@@ -20,6 +20,13 @@ extend type Query {
   menusAppMenuBar(target: Reference!): MenusAppMenuBar
   "menus:read. Reads the Apple menu through the menu bar of this target, in front or in the background. The Apple menu acts on the whole Mac, and its Recent Items submenu can name recent apps and documents. Koine never opens a menu, brings the app to the front or sends a key. A read that does not finish within 4 s fails, and the client reads again. A stale or wrong-kind reference raises unavailable."
   menusAppleMenu(target: Reference!): MenusAppleMenu
+}
+
+extend type Mutation {
+  "menus:control. Presses one item that a read of the app menu bar listed, whether or not the app is in front. Koine never brings the app to the front. It presses the held element of that item only while the menu still lists it, and while the item is enabled with the same title and shortcut. Every other title and shortcut of that menu must also be the same as in the read. Otherwise it presses nothing. The app acts as if the user chose the item. So a press can run a destructive item, such as Quit or Empty Trash, and the app can open or focus a window, or come to the front. An app in the background disables many items that act on a window or a document. A client that needs such an item focuses a window of the app first, with a desktop operation. If the app moves its items so that every title and shortcut of the menu stays the same, such as two items of one title that trade places, Koine cannot tell the two apart. It then presses the item now at that place. A stale or wrong-kind reference raises unavailable."
+  menusPressItem(item: Reference!): MenusItemPressReceipt
+  "menus:control AND desktop:control. Presses one item that a read of the Apple menu listed, under the same check as menusPressItem. The items of the Apple menu act on the whole Mac. They include Sleep, Restart, Shut Down, Lock Screen and Log Out, and Restart, Shut Down and Log Out each have an item that acts at once, without asking. The system reacts in its own way, and it can bring a window of another app to the front. If macOS moves the items so that every title and shortcut of the menu stays the same, Koine cannot tell the two apart. It then presses the item now at that place. A stale or wrong-kind reference raises unavailable."
+  menusPressAppleMenuItem(item: Reference!): MenusAppleMenuPressReceipt
 }
 
 "All fields require menus:read. An app process as a menus target."
@@ -106,3 +113,21 @@ type MenusShortcut {
 
 "A modifier key of a menu shortcut. FUNCTION is the Globe key, also named fn, which shortcuts such as Enter Full Screen use."
 enum MenusModifier { COMMAND SHIFT OPTION CONTROL FUNCTION }
+
+"Control-authorized output. It says only whether Koine pressed the item. It does not say what the app did."
+type MenusItemPressReceipt {
+  "What the operation did."
+  outcome: MenusItemPressOutcome!
+}
+
+"PRESSED: Koine performed the Accessibility press action on the item. CHANGED: a title or a shortcut of the item or of its menu differs from the read, so the app can have put another item in its place. A reference that no read gave also gets CHANGED. Read again. HAS_SUBMENU: the item has a submenu. DISABLED: the app disables the item now. APPLE_MENU_ITEM: a read of the Apple menu listed the item, or the item is in the Apple menu now. menusPressAppleMenuItem presses it. PROTECTED_TARGET: the item is in Koine itself. For every outcome except PRESSED, Koine pressed nothing."
+enum MenusItemPressOutcome { PRESSED CHANGED HAS_SUBMENU DISABLED APPLE_MENU_ITEM PROTECTED_TARGET }
+
+"Control-authorized output under menus:control AND desktop:control. It says only whether Koine pressed the item. It does not say what the system did."
+type MenusAppleMenuPressReceipt {
+  "What the operation did."
+  outcome: MenusAppleMenuPressOutcome!
+}
+
+"PRESSED: Koine performed the Accessibility press action on the item. CHANGED: a title or a shortcut of the item or of its menu differs from the read, or no read gave this reference. Read again. HAS_SUBMENU: the item has a submenu. DISABLED: the item is disabled now. APP_MENU_ITEM: a read of the app menu bar listed the item, or the item is not in the Apple menu now. menusPressItem presses it. PROTECTED_TARGET: the item is in Koine itself. For every outcome except PRESSED, Koine pressed nothing."
+enum MenusAppleMenuPressOutcome { PRESSED CHANGED HAS_SUBMENU DISABLED APP_MENU_ITEM PROTECTED_TARGET }

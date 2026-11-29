@@ -11,11 +11,14 @@ import Testing
 /// catalogue and loaded by the selection-aware loader, then asked over loopback HTTP (docs/specs/app-menus.md). `task
 /// test` builds it.
 ///
-/// **No test reads the menus of an app of this host.** A test asks for a read only where Koine reads nothing: without
-/// the capability, without consent, for a stale target, for a reference of another provider or kind, for a process
-/// that is not an app, and for the Koine process itself. In the test runner, the Koine process is this test process,
-/// and Koine recognises it by its process identifier before any lookup. The reads of real apps are the VM acceptance
-/// (`menu-bar-acceptance-k6`). Capture reads only the process and the app facts, as in app input.
+/// **No test reads the menus of an app of this host, and no test presses an item.** A test asks for a read only where
+/// Koine reads nothing: without the capability, without consent, for a stale target, for a reference of another
+/// provider or kind, for a process that is not an app, and for the Koine process itself. A test asks for a press only
+/// where Koine refuses before it presses (G safety): without the capabilities, without consent, for an item reference
+/// that names no held element, for a reference of another kind, and for the Koine process. In the test runner, the
+/// Koine process is this test process, and Koine recognises it by its process identifier before any lookup. The reads
+/// and presses of real apps are the VM acceptance (`menu-bar-acceptance-k6`). Capture reads only the process and the
+/// app facts, as in app input.
 @Suite struct MenusProviderTests {
     static let appMenuBar = """
         query($target: Reference!) {
@@ -34,6 +37,49 @@ import Testing
         """
 
     static let front = "{ menusFrontTarget { ref name bundleIdentifier protection } }"
+
+    static let pressItem = "mutation($item: Reference!) { menusPressItem(item: $item) { outcome } }"
+
+    static let pressAppleMenuItem = "mutation($item: Reference!) { menusPressAppleMenuItem(item: $item) { outcome } }"
+
+    /// The two capabilities of the press of the Apple menu, in the order of the error.
+    static let appleControls = ["menus:control", "desktop:control"]
+
+    /// An item reference that a client could build. It names no element that the provider holds, because only a read
+    /// issues a held token, and no test reads the menus of an app.
+    static func item(_ pid: pid_t, start: Int64, session: String = "0123456789abcdef", token: Int = 1) -> String {
+        "koine://menus/item/\(pid)/\(start)/\(session)/\(token)/0123456789abcdef"
+    }
+
+    static func ownItem() throws -> String {
+        item(getpid(), start: try InputProviderTests.startMicroseconds(getpid()))
+    }
+
+    /// The reply of a press that Koine refused before it pressed. Without consent, that is `os-permission`. With
+    /// consent, it is `expected`: an `unavailable` error, or the outcome `PROTECTED_TARGET`.
+    static func expectPressRefused(
+        _ reply: Harness.Reply, field: String, _ expected: Refusal, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        guard consented else {
+            #expect(reply.data?[field] is NSNull, sourceLocation: sourceLocation)
+            let extensions = try InputProviderTests.extensions(reply)
+            #expect(extensions["kind"] as? String == "permission", sourceLocation: sourceLocation)
+            #expect(extensions["permissionClass"] as? String == "os-permission", sourceLocation: sourceLocation)
+            #expect(extensions["osPermission"] as? String == "accessibility", sourceLocation: sourceLocation)
+            return
+        }
+        switch expected {
+        case .unavailable:
+            #expect(reply.data?[field] is NSNull, sourceLocation: sourceLocation)
+            #expect(
+                try InputProviderTests.extensions(reply)["kind"] as? String == "unavailable",
+                sourceLocation: sourceLocation)
+        case .protectedTarget:
+            #expect(reply.errors.isEmpty, sourceLocation: sourceLocation)
+            let receipt = reply.data?[field] as? [String: Any]
+            #expect(receipt?["outcome"] as? String == "PROTECTED_TARGET", sourceLocation: sourceLocation)
+        }
+    }
 
     /// The reference that a client could build for an incarnation. A client can build one for any incarnation.
     static func reference(_ pid: pid_t, start: Int64) -> String { "koine://menus/target/\(pid)/\(start)" }
@@ -108,9 +154,9 @@ import Testing
 
     // MARK: The served contribution
 
-    /// The bundle serves the capture and read definitions of the design word for word: every block of the served file
-    /// after its header comment is a block of the design. The press operations and their receipts are not served yet.
-    @Test func theServedSDLIsTheCaptureAndReadPartOfTheDesign() throws {
+    /// The bundle serves the design word for word: the blocks of the served file after its header comment are the
+    /// blocks of the design, in order. They include the two presses and their receipts.
+    @Test func theServedSDLIsTheDesign() throws {
         let served = try String(
             contentsOf: WorkspaceProviderTests.repository.appending(path: "Providers/MenusProvider/schema.graphql"),
             encoding: .utf8)
@@ -120,13 +166,9 @@ import Testing
         func body(_ text: String) -> [String] {
             text.components(separatedBy: "\n\n").dropFirst().map { $0.trimmingCharacters(in: .newlines) }
         }
-        let designBlocks = body(design)
-        let servedBlocks = body(served)
-        #expect(servedBlocks == designBlocks.filter(servedBlocks.contains), "the served blocks keep the design order")
-        let missing = designBlocks.filter { !servedBlocks.contains($0) }
-        #expect(missing.count == 5)
-        #expect(missing.allSatisfy { $0.contains("Press") || $0.hasPrefix("extend type Mutation") })
-        #expect(!served.contains("extend type Mutation"))
+        #expect(body(served) == body(design))
+        #expect(served.contains("  menusPressItem(item: Reference!): MenusItemPressReceipt"))
+        #expect(served.contains("  menusPressAppleMenuItem(item: Reference!): MenusAppleMenuPressReceipt"))
     }
 
     /// The served descriptions state the capability, the passive read, the split of the Apple menu, the unknown
@@ -137,14 +179,18 @@ import Testing
         let reply = try await harness.post(
             """
             { q: __type(name: "Query") { fields { name description } } \
-            m: __type(name: "Mutation") { fields { name } } \
+            m: __type(name: "Mutation") { fields { name description } } \
             target: __type(name: "MenusTarget") { description } \
             bar: __type(name: "MenusAppMenuBar") { description } \
             item: __type(name: "MenusItem") { description } \
             barStatus: __type(name: "MenusAppMenuBarStatus") { enumValues { name } } \
             appleStatus: __type(name: "MenusAppleMenuStatus") { enumValues { name } } \
             submenu: __type(name: "MenusSubmenu") { enumValues { name } } \
-            modifiers: __type(name: "MenusModifier") { enumValues { name } } }
+            modifiers: __type(name: "MenusModifier") { enumValues { name } } \
+            receipt: __type(name: "MenusItemPressReceipt") { description } \
+            appleReceipt: __type(name: "MenusAppleMenuPressReceipt") { description } \
+            outcome: __type(name: "MenusItemPressOutcome") { enumValues { name } } \
+            appleOutcome: __type(name: "MenusAppleMenuPressOutcome") { enumValues { name } } }
             """,
             authorization: "Bearer \(anyone)"
         )
@@ -168,7 +214,29 @@ import Testing
         #expect(apple.contains("its Recent Items submenu can name recent apps and documents"))
         #expect(apple.contains("Koine never opens a menu, brings the app to the front or sends a key."))
         let mutations = (reply.data?["m"] as? [String: Any])?["fields"] as? [[String: Any]] ?? []
-        #expect(!mutations.contains { ($0["name"] as? String)?.hasPrefix("menus") == true }, "no press is served yet")
+        func mutation(_ name: String) -> String? {
+            mutations.first { $0["name"] as? String == name }?["description"] as? String
+        }
+        let press = try #require(mutation("menusPressItem"))
+        #expect(press.hasPrefix("menus:control. Presses one item that a read of the app menu bar listed"))
+        for phrase in [
+            "Koine never brings the app to the front.",
+            "only while the menu still lists it, and while the item is enabled with the same title and shortcut.",
+            "Every other title and shortcut of that menu must also be the same as in the read.",
+            "So a press can run a destructive item, such as Quit or Empty Trash",
+            "A client that needs such an item focuses a window of the app first, with a desktop operation.",
+            "It then presses the item now at that place.",
+        ] {
+            #expect(press.contains(phrase), "\(phrase)")
+        }
+        let applePress = try #require(mutation("menusPressAppleMenuItem"))
+        #expect(applePress.hasPrefix("menus:control AND desktop:control. Presses one item that a read of the Apple menu"))
+        #expect(applePress.contains("They include Sleep, Restart, Shut Down, Lock Screen and Log Out"))
+        #expect(applePress.contains("each have an item that acts at once, without asking."))
+        for key in ["receipt", "appleReceipt"] {
+            let text = (reply.data?[key] as? [String: Any])?["description"] as? String
+            #expect(text?.contains("It says only whether Koine pressed the item.") == true, "\(key)")
+        }
         for type in ["target", "bar", "item"] {
             let text = (reply.data?[type] as? [String: Any])?["description"] as? String
             #expect(text?.hasPrefix("All fields require menus:read.") == true, "\(type)")
@@ -180,6 +248,10 @@ import Testing
         #expect(values("appleStatus") == ["READ", "NO_MENU_BAR", "NO_APPLE_MENU", "PROTECTED_TARGET"])
         #expect(values("submenu") == ["NONE", "LISTED", "UNKNOWN"])
         #expect(values("modifiers") == ["COMMAND", "SHIFT", "OPTION", "CONTROL", "FUNCTION"])
+        #expect(
+            values("outcome") == ["PRESSED", "CHANGED", "HAS_SUBMENU", "DISABLED", "APPLE_MENU_ITEM", "PROTECTED_TARGET"])
+        #expect(
+            values("appleOutcome") == ["PRESSED", "CHANGED", "HAS_SUBMENU", "DISABLED", "APP_MENU_ITEM", "PROTECTED_TARGET"])
         await harness.stop()
     }
 
@@ -279,6 +351,99 @@ import Testing
         let reply = try await harness.post(
             Self.appMenuBar, variables: ["target": try Self.ownReference()], authorization: "Bearer \(credential)")
         #expect(reply.status == 401)
+        await harness.stop()
+    }
+
+    // MARK: Authority of the presses
+
+    /// A press of app items needs menus:control. Read, input, desktop and empty grants are refused before the provider
+    /// is asked, so the test presses nothing. The reference names this test process, which Koine would refuse anyway.
+    @Test(arguments: [
+        ["menus:read"], ["input:read", "input:control"], ["desktop:read", "desktop:control"], [String](),
+    ])
+    func aPressWithoutMenusControlIsRefusedBeforeTheProviderIsAsked(capabilities: [String]) async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let client = try await harness.consoleGrant(label: "client", capabilities: capabilities)
+        let reply = try await harness.post(
+            Self.pressItem, variables: ["item": try Self.ownItem()], authorization: "Bearer \(client)")
+        #expect(reply.data == nil, "preflight refuses the whole request; nothing ran")
+        let error = try #require(reply.errors.first)
+        #expect(error["path"] as? [String] == ["menusPressItem"])
+        let extensions = try InputProviderTests.extensions(reply)
+        #expect(extensions["kind"] as? String == "permission")
+        #expect(extensions["permissionClass"] as? String == "capability")
+        #expect(extensions["requiredCapability"] as? String == "menus:control")
+        await harness.stop()
+    }
+
+    /// A press of the Apple menu needs menus:control and desktop:control. Menus control alone, desktop control alone,
+    /// read grants and an empty grant are refused in preflight, before the provider is asked. The error carries the
+    /// whole ordered set and names the first member that the grant lacks.
+    @Test(arguments: [
+        (["menus:control"], "desktop:control"),
+        (["desktop:control"], "menus:control"),
+        (["menus:read", "desktop:read"], "menus:control"),
+        (["menus:read", "menus:control", "desktop:read"], "desktop:control"),
+        (["input:control", "desktop:control"], "menus:control"),
+        ([String](), "menus:control"),
+    ])
+    func anApplePressWithoutBothControlsIsRefusedBeforeTheProviderIsAsked(
+        capabilities: [String], missing: String
+    ) async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let client = try await harness.consoleGrant(label: "client", capabilities: capabilities)
+        let reply = try await harness.post(
+            Self.pressAppleMenuItem, variables: ["item": try Self.ownItem()], authorization: "Bearer \(client)")
+        #expect(reply.data == nil, "preflight refuses the whole request; nothing ran")
+        let error = try #require(reply.errors.first)
+        #expect(error["path"] as? [String] == ["menusPressAppleMenuItem"])
+        let extensions = try InputProviderTests.extensions(reply)
+        #expect(extensions["kind"] as? String == "permission")
+        #expect(extensions["permissionClass"] as? String == "capability")
+        #expect(extensions["phase"] as? String == "authorization")
+        #expect(extensions["requiredCapability"] as? String == missing)
+        #expect(extensions["requiredCapabilities"] as? [String] == Self.appleControls)
+        await harness.stop()
+    }
+
+    /// A grant request that the manager denies gives no grant, so its secret cannot press: the mutation is refused
+    /// with 403, and the provider is not asked.
+    @Test func aDeniedRequestCannotPress() async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let manager = try await harness.consoleGrant(label: "manager", capabilities: ["koine:manage"])
+        let secret = Credential.generate()
+        let receipt = try await GrantEnrollmentTests().enrol(harness, secret, capabilities: Self.appleControls)
+        let denial = try await harness.post(
+            GrantDecisionTests.deny, variables: ["id": receipt.id], authorization: "Bearer \(manager)")
+        #expect(denial.errors.isEmpty)
+        for (query, field) in [(Self.pressItem, "menusPressItem"), (Self.pressAppleMenuItem, "menusPressAppleMenuItem")] {
+            let reply = try await harness.post(
+                query, variables: ["item": try Self.ownItem()], authorization: "Bearer \(secret.encoded)")
+            #expect(reply.status == 403, "\(field)")
+            #expect(reply.data?[field] == nil, "\(field)")
+        }
+        await harness.stop()
+    }
+
+    /// A revoked grant with both controls authenticates no longer: each press is a 401, and the provider is not asked.
+    @Test func aRevokedGrantCannotPress() async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let manager = try await harness.consoleGrant(label: "manager", capabilities: ["koine:manage"])
+        let created = try await harness.post(
+            Harness.createGrant, variables: ["label": "client", "capabilities": Self.appleControls],
+            authorization: "Bearer \(manager)")
+        let grant = try #require(created.data?["koineCreateGrant"] as? [String: Any])
+        let credential = try #require(grant["credential"] as? String)
+        let id = try #require((grant["grant"] as? [String: Any])?["grantId"] as? String)
+        let revoked = try await harness.post(
+            "mutation($id: ID!) { koineRevokeGrant(grantId: $id) { grantId } }", variables: ["id": id],
+            authorization: "Bearer \(manager)")
+        #expect(revoked.errors.isEmpty)
+        for query in [Self.pressItem, Self.pressAppleMenuItem] {
+            let reply = try await harness.post(
+                query, variables: ["item": try Self.ownItem()], authorization: "Bearer \(credential)")
+            #expect(reply.status == 401)
+        }
         await harness.stop()
     }
 
@@ -432,6 +597,53 @@ import Testing
             let reply = try await harness.post(
                 Self.appMenuBar, variables: ["target": ref], authorization: "Bearer \(reader)")
             try Self.expectRefused(reply, field: "menusAppMenuBar", list: "menus", .unavailable)
+        }
+        await harness.stop()
+    }
+
+    // MARK: Presses that press nothing (G safety)
+
+    /// A press through a reference that names the Koine process gives the outcome PROTECTED_TARGET in both presses.
+    /// Koine refuses its own process before the search for a held element, so the refusal holds for this built
+    /// reference, which names no held element.
+    @Test func aPressOfTheKoineProcessIsProtected() async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let client = try await harness.consoleGrant(label: "client", capabilities: Self.appleControls)
+        let item = try Self.ownItem()
+        let press = try await harness.post(Self.pressItem, variables: ["item": item], authorization: "Bearer \(client)")
+        try Self.expectPressRefused(press, field: "menusPressItem", .protectedTarget)
+        let apple = try await harness.post(
+            Self.pressAppleMenuItem, variables: ["item": item], authorization: "Bearer \(client)")
+        try Self.expectPressRefused(apple, field: "menusPressAppleMenuItem", .protectedTarget)
+        await harness.stop()
+    }
+
+    /// An item reference that names no held element is unavailable in both presses. It is stale: no read of this run
+    /// issued it, so the provider holds nothing for its session and token. It names another process than Koine, a
+    /// running app if there is one, so the press reaches the search for a held element.
+    @Test func aStaleItemIsUnavailable() async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let client = try await harness.consoleGrant(label: "client", capabilities: Self.appleControls)
+        let pid = NSWorkspace.shared.runningApplications.first {
+            $0.activationPolicy == .regular && $0.processIdentifier != getpid()
+        }?.processIdentifier ?? 1
+        let item = Self.item(pid, start: try InputProviderTests.startMicroseconds(pid), token: 7)
+        for (query, field) in [(Self.pressItem, "menusPressItem"), (Self.pressAppleMenuItem, "menusPressAppleMenuItem")] {
+            let reply = try await harness.post(query, variables: ["item": item], authorization: "Bearer \(client)")
+            try Self.expectPressRefused(reply, field: field, .unavailable)
+        }
+        await harness.stop()
+    }
+
+    /// A target reference is not an item, and neither is a reference of another provider. Using an input reference
+    /// needs input:control too, and then it names no menus item. Each is unavailable, and Koine presses nothing.
+    @Test func aReferenceOfAnotherKindIsNoItem() async throws {
+        let harness = try await DesktopProviderTests.harness()
+        let client = try await harness.consoleGrant(label: "client", capabilities: Self.appleControls + ["input:control"])
+        let start = try InputProviderTests.startMicroseconds(getpid())
+        for ref in ["koine://menus/target/\(getpid())/\(start)", "koine://input/target/\(getpid())/\(start)"] {
+            let reply = try await harness.post(Self.pressItem, variables: ["item": ref], authorization: "Bearer \(client)")
+            try Self.expectPressRefused(reply, field: "menusPressItem", .unavailable)
         }
         await harness.stop()
     }

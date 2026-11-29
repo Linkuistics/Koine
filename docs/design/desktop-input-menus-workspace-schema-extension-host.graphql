@@ -1,10 +1,10 @@
 """
 The koine-desktop/1 schema as composed from the core and the four bundled providers, desktop 1.0.2,
 input 1.0.0, menus 1.0.0 and workspace 1.0.2, on an extension host. The signed Koine 0.8.0 serves it,
-with target capture and the two reads of the app menu bar. It is
+with target capture, the two reads of the app menu bar and the two presses. It is
 `desktop-input-workspace-schema-extension-host.graphql` (the Koine 0.7.0 composition, which stays as
-it is) with the capture and read part of `menus-schema.graphql` added. The press operations of the
-menus design are not served yet. The desktop, input and workspace parts are unchanged and verbatim.
+it is) with every definition of `menus-schema.graphql` added. The desktop, input and workspace parts
+are unchanged and verbatim.
 Root fields are declared in composition order: the core's own, then desktop's, then input's, then
 menus', then workspace's, because the schema digest is taken over a canonical text that keeps
 declared order.
@@ -118,6 +118,10 @@ type Mutation {
   inputSendKeystroke(target: Reference!, key: InputKey!, modifiers: [InputModifier!]!): InputKeystrokeReceipt
   "input:control AND desktop:control. Switches to this Mission Control desktop, from 1 to 9. Koine posts Control and the digit at the HID event tap, as the keyboard does for the shortcut \"Switch to Desktop N\". First it reads the shortcut setting and the Mission Control desktops, and it changes neither. It posts nothing when the shortcut is off or uses another key or other modifiers. It also posts nothing when the Mission Control desktop does not exist, or while Koine is the front app. If the shortcut setting or the Mission Control desktops change in the instant before macOS reads the chord, the front app can receive Control and the digit. It can also receive them when macOS has not applied a shortcut setting yet. Koine counts the desktops of every display in order, and with several displays macOS can number them another way, which has the same effect. The keyboard tap of a client sees these events, and their source process is Koine. A number outside 1 to 9 is an invalid argument."
   inputSwitchSpace(number: Int!): InputSpaceSwitchReceipt
+  "menus:control. Presses one item that a read of the app menu bar listed, whether or not the app is in front. Koine never brings the app to the front. It presses the held element of that item only while the menu still lists it, and while the item is enabled with the same title and shortcut. Every other title and shortcut of that menu must also be the same as in the read. Otherwise it presses nothing. The app acts as if the user chose the item. So a press can run a destructive item, such as Quit or Empty Trash, and the app can open or focus a window, or come to the front. An app in the background disables many items that act on a window or a document. A client that needs such an item focuses a window of the app first, with a desktop operation. If the app moves its items so that every title and shortcut of the menu stays the same, such as two items of one title that trade places, Koine cannot tell the two apart. It then presses the item now at that place. A stale or wrong-kind reference raises unavailable."
+  menusPressItem(item: Reference!): MenusItemPressReceipt
+  "menus:control AND desktop:control. Presses one item that a read of the Apple menu listed, under the same check as menusPressItem. The items of the Apple menu act on the whole Mac. They include Sleep, Restart, Shut Down, Lock Screen and Log Out, and Restart, Shut Down and Log Out each have an item that acts at once, without asking. The system reacts in its own way, and it can bring a window of another app to the front. If macOS moves the items so that every title and shortcut of the menu stays the same, Koine cannot tell the two apart. It then presses the item now at that place. A stale or wrong-kind reference raises unavailable."
+  menusPressAppleMenuItem(item: Reference!): MenusAppleMenuPressReceipt
   """Requires workspace:control AND desktop:control. Launch or request reactivation of any registered installed app, not only configured shortcuts. Do not force a new instance; reuse a running copy unless applicationPath constrains the installation. Native acknowledgment is not a window-focus guarantee. Missing app is typed dependency absence; acknowledgment wait ends after three seconds or earlier cancellation, possibly after effects begin, with failed and no replay. The core request deadline may answer first. Koine resolves applicationPath and every registered copy it compares component by component, and copies compare by the device and inode that resolution finds. APPLICATION_NOT_INSTALLED keeps its meaning: no registration for the identifier, an applicationPath or unconstrained registered location that resolution finds missing, a present non-application, or a present constrained copy that is not registered; a whole-path ELOOP, ENAMETOOLONG or nil never establishes it, and a cycle or impossible name at an application location is failed. A constrained launch compares registered copies in order until one matches: one found missing or different is skipped; one whose resolution fails before the match is failed. A chosen or selected application location whose literal, link-expanded or resolved spelling is PATH_MAX (1,024) bytes or more, not counting its NUL, is failed before its metadata or any request: v1 does not hand such locations to applications. Link-budget exhaustion and unacquired native facts are failed. Established no-identifier remains mismatch for a named selector."""
   workspaceLaunchApplication(application: WorkspaceApplicationInput!): WorkspaceOpenResult
   """Requires workspace:control AND desktop:control. Accept the ASCII RFC 3986 section 3 URI grammar, including optional query/fragment, with HTTP(S) scheme, host, valid percent escapes and no credentials/whitespace/backslashes/control characters; Unicode requires caller encoding and IDNA host labels. Preserve bytes without repair. Resolve by scheme alone and address that default browser explicitly; no universal-link app dispatch or suggestions proxy. The browser may act on the page. Missing handler is typed dependency absence; wait ends after three seconds or earlier cancellation, possibly after effects begin, with failed and no replay. The core deadline may answer first."""
@@ -451,6 +455,25 @@ type MenusShortcut {
 
 "A modifier key of a menu shortcut. FUNCTION is the Globe key, also named fn, which shortcuts such as Enter Full Screen use."
 enum MenusModifier { COMMAND SHIFT OPTION CONTROL FUNCTION }
+
+"Control-authorized output. It says only whether Koine pressed the item. It does not say what the app did."
+type MenusItemPressReceipt {
+  "What the operation did."
+  outcome: MenusItemPressOutcome!
+}
+
+"PRESSED: Koine performed the Accessibility press action on the item. CHANGED: a title or a shortcut of the item or of its menu differs from the read, so the app can have put another item in its place. A reference that no read gave also gets CHANGED. Read again. HAS_SUBMENU: the item has a submenu. DISABLED: the app disables the item now. APPLE_MENU_ITEM: a read of the Apple menu listed the item, or the item is in the Apple menu now. menusPressAppleMenuItem presses it. PROTECTED_TARGET: the item is in Koine itself. For every outcome except PRESSED, Koine pressed nothing."
+enum MenusItemPressOutcome { PRESSED CHANGED HAS_SUBMENU DISABLED APPLE_MENU_ITEM PROTECTED_TARGET }
+
+"Control-authorized output under menus:control AND desktop:control. It says only whether Koine pressed the item. It does not say what the system did."
+type MenusAppleMenuPressReceipt {
+  "What the operation did."
+  outcome: MenusAppleMenuPressOutcome!
+}
+
+"PRESSED: Koine performed the Accessibility press action on the item. CHANGED: a title or a shortcut of the item or of its menu differs from the read, or no read gave this reference. Read again. HAS_SUBMENU: the item has a submenu. DISABLED: the item is disabled now. APP_MENU_ITEM: a read of the app menu bar listed the item, or the item is not in the Apple menu now. menusPressItem presses it. PROTECTED_TARGET: the item is in Koine itself. For every outcome except PRESSED, Koine pressed nothing."
+enum MenusAppleMenuPressOutcome { PRESSED CHANGED HAS_SUBMENU DISABLED APP_MENU_ITEM PROTECTED_TARGET }
+
 
 """A registered application bundle present at inspection, even if in the Trash. Requires a bundle identifier; bundle-less programs have no named-selector route. No executable, argv, environment or shell input."""
 input WorkspaceApplicationInput {

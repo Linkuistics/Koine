@@ -3,7 +3,7 @@
   "design": "../desktop-input-menus-workspace-schema-extension-host.graphql",
   "management": "extended",
   "comment": [
-    "The signed application as Koine 0.8.0 builds it, with target capture and the two reads of the app menu bar:",
+    "The signed application as Koine 0.8.0 builds it, with target capture, the two reads and the two presses:",
     "desktop release/schema 1.0.2, input release/schema 1.0.0, menus release/schema 1.0.0 and workspace",
     "release/schema 1.0.2. Its design differs from the Koine 0.7.0 profile's",
     "(core-desktop-input-workspace-extension-host.json) by the menus coordinates alone, so its canonical digest",

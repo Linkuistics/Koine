@@ -90,6 +90,17 @@ final class ItemRegistry<Element: Hashable & Sendable>: @unchecked Sendable {
 
     var count: Int { lock.withLock { held.count } }
 
+    /// Whether the check digits of `reference` match these values under the key of this run. A press passes the
+    /// values of a fresh read: the item, and every item of the menu that lists it, in order. A reference that a client
+    /// built or edited, or one whose menu changed since its read, does not match.
+    func verifies(_ reference: ItemReference, item: CheckedItem, menu: [CheckedItem]) -> Bool {
+        let check = CheckDigits.of(
+            key: key, process: reference.process, session: reference.session, token: reference.token, item: item,
+            menu: menu
+        )
+        return check == reference.check
+    }
+
     /// Drops the held elements of each process that `isLive` reports ended.
     func sweep(isLive: (ProcessIncarnation) -> Bool) {
         let processes = lock.withLock { held.processes }

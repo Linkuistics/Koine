@@ -155,6 +155,14 @@ struct FlatItem<Element>: Sendable where Element: Sendable {
 struct CheckedItem: Equatable, Hashable, Sendable {
     let title: String
     let shortcut: ShortcutFacts
+
+    init(title: String, shortcut: ShortcutFacts) {
+        self.title = title
+        self.shortcut = shortcut
+    }
+
+    /// The values of an item as a read and a press both take them. A title that the item does not give is empty.
+    init(_ facts: ItemFacts) { self.init(title: facts.title ?? "", shortcut: facts.shortcut) }
 }
 
 /// One menu of the app menu bar as `MenusMenu` serves it.
@@ -177,7 +185,7 @@ enum Flattening {
             depth: depth, title: title,
             separator: title.isEmpty && !enabled && shortcut == nil && submenu == .none,
             enabled: enabled, ticked: facts.markCharacter?.isEmpty == false, shortcut: shortcut, submenu: submenu,
-            checked: CheckedItem(title: title, shortcut: facts.shortcut), element: node.element, menu: menu,
+            checked: CheckedItem(facts), element: node.element, menu: menu,
             list: list
         )
     }

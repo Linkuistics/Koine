@@ -9,8 +9,10 @@ import KoineProviderAPI
 final class MenusProviderFactory: NSObject, ProviderFactory {
     override required init() { super.init() }
 
-    /// Every field of target capture and the two reads requires menus:read (docs/specs/app-menus.md, "Authority,
-    /// consent and failures"). A nested field's resolver identifier is the key that it reads from its parent.
+    /// Every field of target capture and the two reads requires menus:read. The press of app items and its receipt
+    /// require menus:control. The press of the Apple menu and its receipt require menus:control and desktop:control
+    /// (docs/specs/app-menus.md, "Authority, consent and failures"). A nested field's resolver identifier is the key
+    /// that it reads from its parent.
     var descriptor: ProviderDescriptor {
         var fields = [
             ProviderFieldRegistration(coordinate: "Query.menusFrontTarget", resolverId: "frontTarget", authority: .read),
@@ -31,8 +33,26 @@ final class MenusProviderFactory: NSObject, ProviderFactory {
                 ProviderFieldRegistration(coordinate: "\(type).\($0)", resolverId: "parent.\($0)", authority: .read)
             }
         }
-        // The manifest names additional-capabilities-v1 for the press of the Apple menu, which needs menus:control
-        // and desktop:control. The descriptor states the same features.
+        // A receipt is read under the authority of its press, not menus:read.
+        fields += [
+            ProviderFieldRegistration(coordinate: "Mutation.menusPressItem", resolverId: "pressItem", authority: .control),
+            ProviderFieldRegistration(
+                coordinate: "MenusItemPressReceipt.outcome", resolverId: "parent.outcome", authority: .control
+            ),
+        ]
+        // The items of the Apple menu act on the whole Mac, so their press needs desktop:control too, as the Space
+        // switch of input does. The additional requirement is why the descriptor declares the feature.
+        let desktopControl = [ProviderCapabilityRequirement(providerId: "desktop", kind: .control)]
+        fields += [
+            ProviderFieldRegistration(
+                coordinate: "Mutation.menusPressAppleMenuItem", resolverId: "pressAppleMenuItem", authority: .control,
+                additionalRequirements: desktopControl
+            ),
+            ProviderFieldRegistration(
+                coordinate: "MenusAppleMenuPressReceipt.outcome", resolverId: "parent.outcome", authority: .control,
+                additionalRequirements: desktopControl
+            ),
+        ]
         return ProviderDescriptor(
             providerId: "menus", graphQLPrefix: "Menus", schemaSDL: menusSchemaSDL, fields: fields,
             requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature]
@@ -65,6 +85,8 @@ final class MenusProvider: Provider, Sendable {
         case "target": return target(request.arguments["process"])
         case "appMenuBar": return read(request.arguments["target"], kind: .appMenuBar)
         case "appleMenu": return read(request.arguments["target"], kind: .appleMenu)
+        case "pressItem": return press(request.arguments["item"], kind: .appMenuBar)
+        case "pressAppleMenuItem": return press(request.arguments["item"], kind: .appleMenu)
         default: return .failure(ProviderFailure(kind: .unknownResolver, message: "No such resolver."))
         }
     }
@@ -186,6 +208,34 @@ final class MenusProvider: Provider, Sendable {
                 snapshot.status == .protectedTarget
                 ? [] : registry.issue(process: process, kind: kind, snapshot: snapshot)
             return .success(Self.value(snapshot, refs: refs, kind: kind))
+        }
+    }
+
+    // MARK: Presses
+
+    /// `menusPressItem` and `menusPressAppleMenuItem`. The steps and their order are `MenuPress.perform`. The deadline
+    /// starts here, after the engine admitted the request, as at a read. A press adds no activation and no focus call,
+    /// and its receipt says only whether Koine pressed the item.
+    private func press(_ ref: ProviderValue?, kind: ReadKind) -> ResolutionResult {
+        let system = AccessibilityPress(deadline: ReadDeadline(start: .now))
+        // The core checks the envelope, so a reference here is a koine:// text. Another provider's reference parses
+        // as no menus item.
+        guard case .reference(let uri)? = ref else { return unavailable(MenuPress.malformed) }
+        let result = MenuPress.perform(
+            reference: uri, kind: kind, koine: Self.koine, consent: { AXIsProcessTrusted() }, registry: registry,
+            isLive: Self.isLive, system: system
+        )
+        switch result {
+        case .failure(.permission):
+            return .failure(
+                .osPermission(
+                    "accessibility",
+                    message: "Koine has no Accessibility consent, so it pressed nothing. Allow Koine in System "
+                        + "Settings, Privacy & Security, Accessibility."))
+        case .failure(.unavailable(let message)): return unavailable(message)
+        case .failure(.unreadable(let reason)): return failed("The process could not be read: \(reason).")
+        case .failure(.failed(let message)): return failed(message)
+        case .success(let outcome): return .success(.object(["outcome": .string(outcome.value(pressing: kind))]))
         }
     }
 

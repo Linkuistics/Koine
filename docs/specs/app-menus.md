@@ -1,7 +1,7 @@
 # App menus
 
 **This design delivers the app menu bar in Koine 0.8.0. This tree serves
-target capture and both reads. The two presses are pending.**
+target capture, both reads and both presses.**
 
 The menus provider is release 1.0.0 with schema 1.0.0, the first
 menus provider. It captures a target app, and it reads the app menu bar and
@@ -443,6 +443,7 @@ another item by title, position or path.
    the identifiers of the items of each menu on the way. The first menu bar item gives
    `APPLE_MENU_ITEM`. So does a menu on the way that holds the identifier of
    About This Mac. When Koine cannot follow the way, it raises `unavailable`.
+   A way of more than 32 menus counts as a way that Koine cannot follow.
 9. It reads the title, the shortcut, the enabled state and the submenu of the
    element in one call. It reads the title and the shortcut of each other
    item of that menu, with one call for each item. When the check digits of
@@ -640,9 +641,13 @@ The seams are the ones that Antony agreed for this grove:
   and desktop control alone cannot either. A denied or revoked grant refuses.
   The tests also cover the descriptions and the served disclosures.
 - **G safety.** A G test calls a press only where Koine refuses before it
-  presses. A stale item, the Koine process, an item with a submenu and a
+  presses. A stale item, the Koine process, a reference of another kind and a
   missing grant are such cases. No G test presses an item of a real app or an
   item of the Apple menu.
+- **The refusal of a submenu.** A G test cannot hold an item with a submenu.
+  Only a read of a real app holds an item, and no G test reads one. So the L
+  tests and the V refusals cover this refusal. Antony chose this change to the
+  agreed seams on 29 November 2026.
 - **N.** The compatibility tasks run the signed menus bundle against the new
   host and the released 0.7.0 host. The new host loads it, and the 0.7.0 host
   refuses it before load.
@@ -655,8 +660,8 @@ The seams are the ones that Antony agreed for this grove:
 - **V presses.** Koine presses chosen items in Safari, Finder and TextEdit, and
   a witness sees each effect. One press goes to an app in the background, with
   TextEdit in front.
-- **V refusals.** Koine refuses a replaced Open Recent entry in TextEdit, and a
-  disabled item. A press on the second of two Safari windows of one title acts
+- **V refusals.** Koine refuses a replaced Open Recent entry in TextEdit, a
+  disabled item and an item with a submenu. A press on the second of two Safari windows of one title acts
   on the second window. With both grants, a press on About This Mac opens its
   window, and with menus control alone the same press refuses.
 

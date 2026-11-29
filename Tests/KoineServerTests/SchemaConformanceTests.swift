@@ -364,8 +364,9 @@ import Testing
         )
     }
 
-    /// The menus bundle's SDL with the coordinates its descriptor registers: target capture and the two reads, every
-    /// field under menus:read. The press operations are not served yet.
+    /// The menus bundle's SDL with the coordinates its descriptor registers: target capture and the two reads under
+    /// menus:read, and the two presses and their receipts under menus:control. The press of the Apple menu and its
+    /// receipt also need desktop:control.
     static func menusStub() throws -> Stub {
         let nested: [(String, [String])] = [
             ("MenusTarget", ["ref", "name", "bundleIdentifier", "protection"]),
@@ -376,11 +377,19 @@ import Testing
             ("MenusShortcut", ["character", "keyCode", "glyph", "modifiers"]),
         ]
         let roots = ["menusFrontTarget", "menusTarget", "menusAppMenuBar", "menusAppleMenu"]
+        let desktopControl = [ProviderCapabilityRequirement(providerId: "desktop", kind: .control)]
         return Stub(
             id: "menus", prefix: "Menus", sdl: try repositoryFile("Providers/MenusProvider/schema.graphql"),
             fields: roots.map { ("Query.\($0)", .read) }
-                + nested.flatMap { type, names in names.map { ("\(type).\($0)", .read) } },
-            origin: .bundled, requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature]
+                + nested.flatMap { type, names in names.map { ("\(type).\($0)", .read) } }
+                + [
+                    ("Mutation.menusPressItem", .control), ("MenusItemPressReceipt.outcome", .control),
+                    ("Mutation.menusPressAppleMenuItem", .control), ("MenusAppleMenuPressReceipt.outcome", .control),
+                ],
+            origin: .bundled, requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature],
+            additional: [
+                "Mutation.menusPressAppleMenuItem": desktopControl, "MenusAppleMenuPressReceipt.outcome": desktopControl,
+            ]
         )
     }
 
@@ -597,7 +606,7 @@ import Testing
 
     // MARK: core + desktop + input + menus + workspace
 
-    /// What the signed Koine 0.8.0 serves while the menus provider serves target capture and the two reads: the
+    /// What the signed Koine 0.8.0 serves, with target capture, the two reads and the two presses of menus: the
     /// bundles' own SDL, composed with the core through the engine, is the composed design file, declared order
     /// included. Menus composes between input and workspace, because shipped identities compose in identifier order.
     @Test func theServedCoreDesktopInputMenusWorkspaceSchemaIsItsDesignContract() async throws {
@@ -612,8 +621,8 @@ import Testing
         #expect(try CanonicalSchemaText.digest(ofSDL: design) == digest)
     }
 
-    /// Against the Koine 0.7.0 composition, the served schema adds exactly the capture and read coordinates of menus.
-    @Test func menusAddsExactlyItsReadCoordinatesToThe070Composition() async throws {
+    /// Against the Koine 0.7.0 composition, the served schema adds exactly the coordinates of menus.
+    @Test func menusAddsExactlyItsCoordinatesToThe070Composition() async throws {
         let shipped = try Self.repositoryFile("docs/design/desktop-input-workspace-schema-extension-host.graphql")
         let (canonical, digest) = try await composed(
             [Self.desktopStub().active, Self.inputStub().active, Self.menusStub().active, Self.workspaceProvider()])
@@ -626,7 +635,9 @@ import Testing
                 "Query.menusFrontTarget", "Query.menusTarget", "Query.menusAppMenuBar", "Query.menusAppleMenu",
                 "MenusProcessStart", "MenusProcessIdentity", "MenusTarget", "MenusTargetProtection",
                 "MenusAppMenuBar", "MenusAppMenuBarStatus", "MenusAppleMenu", "MenusAppleMenuStatus", "MenusMenu",
-                "MenusItem", "MenusSubmenu", "MenusShortcut", "MenusModifier",
+                "MenusItem", "MenusSubmenu", "MenusShortcut", "MenusModifier", "Mutation.menusPressItem",
+                "Mutation.menusPressAppleMenuItem", "MenusItemPressReceipt", "MenusItemPressOutcome",
+                "MenusAppleMenuPressReceipt", "MenusAppleMenuPressOutcome",
             ],
             Comment(rawValue: found.map(\.report).joined(separator: "\n")))
         #expect(found.allSatisfy { $0.aspect == .presence })

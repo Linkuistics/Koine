@@ -10,11 +10,12 @@ enum WalkResult<Element>: Sendable where Element: Sendable {
     case bar([BarNode<Element>])
 }
 
-/// Why a read failed. In each case, Koine read nothing.
+/// Why a read or a press failed. A failed read read nothing. A failed press pressed nothing, except after an
+/// Accessibility error at the press itself, when the app can have acted (`MenuPress`).
 enum ReadFailure: Error, Equatable, Sendable {
     /// Koine has no Accessibility consent.
     case permission
-    /// The reference names no live app process. The value is the message.
+    /// The reference names no live app process, or no held item. The value is the message.
     case unavailable(String)
     /// The kernel did not answer for the process. The value is the reason.
     case unreadable(String)

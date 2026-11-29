@@ -21,6 +21,9 @@ happy-path VM run.
 - A new Taskfile task runs the V cases with independent witnesses, and one run
   passes. Its name stays apart from `app:vm-verify-menu-bar`, which checks the
   menu bar item of Koine.
+- The V refusals include a press on an item with a submenu, which Koine
+  refuses with `HAS_SUBMENU` and which opens no menu. No G test can hold such
+  an item, so this run is the native witness of that refusal.
 - A verification record holds the procedure, the evidence and what the run
   does not claim.
 - The trace rows link the evidence.

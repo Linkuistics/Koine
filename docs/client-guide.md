@@ -555,7 +555,7 @@ Three cases can send Control and the digit to the front app instead. The shortcu
 
 ## Reading app menus
 
-Koine 0.8.0 serves target capture and the two reads of the [app menus spec](specs/app-menus.md). A Koine 0.7.0 host does not serve them, so introspect the schema before you use the [operations](design/menus-operations.graphql). This tree does not serve the presses yet. Your client owns the filtering, the search and the presentation of the items.
+Koine 0.8.0 serves target capture and the two reads of the [app menus spec](specs/app-menus.md). A Koine 0.7.0 host does not serve them, so introspect the schema before you use the [operations](design/menus-operations.graphql). Your client owns the filtering, the search and the presentation of the items.
 
 First capture a target under `menus:read`. Call `menusFrontTarget` to capture the app that macOS reports as active. Call `menusTarget` with a process identity that your client captured, as `{ pid, startedAt }`. Capture works as in app input. A target with `protection` set to `PROTECTED` is Koine itself, and its `ref` is null. A menus reference is not an input or a desktop reference.
 
@@ -593,6 +593,56 @@ Koine treats the first menu of the menu bar as the place of the Apple menu. It t
 Each item that is not a separator has a `ref` for a press. Pass it unchanged. It names the item for this run of Koine, and a read after a restart gives new references.
 
 A read that does not finish within 4 s fails, with no partial list, and you read again. A stale or wrong-kind reference, or a process that is not an app, raises `unavailable`. Without Accessibility consent, a read raises a permission error that names `accessibility`. Item titles can name open windows, recent documents and visited web pages. The Recent Items submenu of the Apple menu can name recent apps and documents. So ask for `menus:read` only when your client needs it.
+
+## Pressing menu items
+
+Koine 0.8.0 also serves the two presses of the [app menus spec](specs/app-menus.md#presses). A press acts on one item that a read listed. Pass the `ref` of that item unchanged. Koine never chooses an item by its title, its position or its path.
+
+Call `menusPressItem` under `menus:control` to press an item that `menusAppMenuBar` listed. A grant with `menus:read` alone cannot press, and `menus:control` alone cannot read. A client that holds a reference can press it with `menus:control` alone.
+
+```graphql
+mutation PressItem($item: Reference!) {
+  menusPressItem(item: $item) { outcome }
+}
+```
+
+Call `menusPressAppleMenuItem` under `menus:control` and `desktop:control` to press an item that `menusAppleMenu` listed. The items of the Apple menu act on the whole Mac, so a grant that lacks either capability cannot press them. Its error carries `requiredCapabilities` as `["menus:control", "desktop:control"]`.
+
+```graphql
+mutation PressAppleMenuItem($item: Reference!) {
+  menusPressAppleMenuItem(item: $item) { outcome }
+}
+```
+
+Before it presses, Koine reads the item and the other items of its menu again, and it compares them with the read. It presses only when all of these hold:
+
+- The menu still lists the item.
+- The item is in the menu that the operation presses. An item of the app is in a later menu, and an item of the Apple menu is in the first menu.
+- The title and the shortcut of the item are the same as in the read.
+- Each other title and shortcut of that menu is the same as in the read, in the same order.
+- The item has no submenu.
+- The app enables the item.
+
+Then Koine performs the Accessibility press action on the item. It sends no keystroke, and it never brings the app to the front. The app can be in front or in the background.
+
+The outcome `PRESSED` says only that Koine pressed the item. It does not say what the app did. Each other outcome means that Koine pressed nothing:
+
+- `CHANGED`: a title or a shortcut of the item or of its menu differs from the read. A reference that a read did not issue gets it too. Read again, and press the new reference.
+- `HAS_SUBMENU`: the item has a submenu. Koine opens no submenu.
+- `DISABLED`: the app disables the item now.
+- `APPLE_MENU_ITEM`, from `menusPressItem`: the item is an item of the Apple menu. Press it with `menusPressAppleMenuItem`.
+- `APP_MENU_ITEM`, from `menusPressAppleMenuItem`: the item is an item of the app. Press it with `menusPressItem`.
+- `PROTECTED_TARGET`: the item is in Koine itself.
+
+A reference that names no item that Koine holds raises `unavailable`. That includes a reference from before a restart of Koine, an item that its menu no longer lists, and an app that ended. Read again. A press that does not finish its check within 4 s fails, and Koine pressed nothing. Without Accessibility consent, a press raises a permission error that names `accessibility`. When the press action itself fails, the press raises `failed`, and the app can have acted.
+
+An app in the background disables many items that act on a window or a document. When your user wants such an item, focus a window of the app first, with `desktopFocusWindow` under `desktop:control`. Then press the same reference again, in a later request. When the focus changes a title or a shortcut in that menu, such as the title of Edit > Undo, the press gives `CHANGED`. Then read again and press the new reference.
+
+The app acts as if your user chose the item. So a press can run a destructive item, such as Quit or Empty Trash. The app can also open or focus a window, or come to the front. That reaction belongs to the app, not to Koine.
+
+The items of the Apple menu include Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking. So ask for `menus:control`, and for `desktop:control` with it, only when your client needs them.
+
+The check has two limits. The app can move its items so that every title and shortcut of the menu stays the same, in order. Then Koine presses the item now at the place of the read. The app can also change the menu between the check and the press.
 
 ## Searching for applications and files
 
