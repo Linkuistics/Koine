@@ -265,7 +265,8 @@ _Avoid_: empty submenu, lazy submenu
 
 **Press**: The menus control operation on one **menu item** that a **client**
 read. Koine performs the Accessibility press action on the held element, after
-a fresh check of the item. It is the menu invocation of the requirements.
+a fresh check of the item and its menu. It is the menu invocation of the
+requirements.
 _Avoid_: click, select, choose
 
 <!-- tc: pending because the remaining glossary entries retain their existing conversion boundary -->

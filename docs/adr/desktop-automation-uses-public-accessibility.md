@@ -125,10 +125,16 @@ private mechanism exists to port. The
 names a place in its menu, not an item. When the app replaced an Open Recent
 entry, the held element answered with the title of the replacement.
 
-So before a press, Koine reads the held element again and compares its title
-and shortcut with the read that the client used. Koine accepts two limits. An
-item with the same title and shortcut at the same place passes the check. The
-app can also change the menu between the check and the press. The
+So before a press, Koine reads the held element and the other items of its
+menu again. It compares their titles and shortcuts with the read that the
+client used, and any difference refuses the press. Antony chose this
+conservative check, which the requirements permit. A check of the item alone
+refuses less often. But it passes a replacement with the same title, such as
+the entry of one of two windows of one title.
+
+Koine accepts two limits. A menu whose titles and shortcuts all stay the same,
+in their order, passes the check, also when two items of one title trade
+places. The app can also change the menu between the check and the press. The
 [app menus spec](../specs/app-menus.md#limits-of-a-press) states both.
 
 Koine accepts wrong-process or wrong-window data and effects during process or

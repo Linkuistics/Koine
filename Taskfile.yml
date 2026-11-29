@@ -1699,7 +1699,7 @@ tasks:
       - python3 -m http.server {{.PORT | default "8766"}} --bind 127.0.0.1 --directory docs/design/app-input
 
   design:app-menus-check:
-    desc: Validate the menus 1.0.0 app menu bar SDL alone, composed with the core and composed with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; check that every definition stays in the Menus namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Apple menu press states menus:control AND desktop:control, that the descriptions state the passive read, the unknown submenu, the check before a press and its limits, that the control receipts carry only enums, that the seven enums hold exactly the designed values, and that the example operations validate, with thirteen mutated subjects rejected (design check, not runtime conformance)
+    desc: Validate the menus 1.0.0 app menu bar SDL alone, composed with the core and composed with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; check that every definition stays in the Menus namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Apple menu press states menus:control AND desktop:control, that the descriptions state the passive read, the unknown submenu, the check before a press and its limits, that the control receipts carry only enums, that the seven enums hold exactly the designed values, and that the example operations validate, with fifteen mutated subjects rejected (design check, not runtime conformance)
     dir: clients/contract-only
     cmds:
       - npm ci --ignore-scripts --no-audit --no-fund
@@ -1725,14 +1725,14 @@ tasks:
         const phrases = {
           menusAppMenuBar: ['without the Apple menu', 'Koine never opens a menu, brings the app to the front or sends a key', 'is UNKNOWN, never empty', 'can name open windows, recent documents and visited web pages', 'does not finish within 4 s fails'],
           menusAppleMenu: ['acts on the whole Mac', 'Recent Items submenu can name recent apps and documents', 'Koine never opens a menu, brings the app to the front or sends a key'],
-          menusPressItem: ['whether or not the app is in front', 'Koine never brings the app to the front', 'while the item is enabled with the same title and shortcut', 'a destructive item', 'An app in the background disables many items', 'Koine cannot tell the two apart'],
-          menusPressAppleMenuItem: ['under the same check as menusPressItem', 'Sleep, Restart, Shut Down, Lock Screen and Log Out', 'acts at once, without asking', 'Koine cannot tell the two apart'],
+          menusPressItem: ['whether or not the app is in front', 'Koine never brings the app to the front', 'while the item is enabled with the same title and shortcut', 'Every other title and shortcut of that menu must also be the same as in the read', 'a destructive item', 'An app in the background disables many items', 'Koine cannot tell the two apart'],
+          menusPressAppleMenuItem: ['under the same check as menusPressItem', 'Sleep, Restart, Shut Down, Lock Screen and Log Out', 'Restart, Shut Down and Log Out each have an item that acts at once, without asking', 'Koine cannot tell the two apart'],
         };
         const readTypes = ['MenusTarget', 'MenusAppMenuBar', 'MenusAppleMenu', 'MenusMenu', 'MenusItem', 'MenusShortcut'];
         const receipts = { MenusItemPressReceipt: 'Control-authorized output.', MenusAppleMenuPressReceipt: 'Control-authorized output under menus:control AND desktop:control.' };
         const enums = {
           MenusTargetProtection: 'ADDRESSABLE,PROTECTED',
-          MenusAppMenuBarStatus: 'READ,NO_MENU_BAR,PROTECTED_TARGET',
+          MenusAppMenuBarStatus: 'READ,NO_MENU_BAR,MISPLACED_APPLE_MENU,PROTECTED_TARGET',
           MenusAppleMenuStatus: 'READ,NO_MENU_BAR,NO_APPLE_MENU,PROTECTED_TARGET',
           MenusSubmenu: 'NONE,LISTED,UNKNOWN',
           MenusModifier: 'COMMAND,SHIFT,OPTION,CONTROL,FUNCTION',
@@ -1809,8 +1809,10 @@ tasks:
           ['a press by a path of titles in place of a reference', swap('contribution', 'menusPressItem(item: Reference!)', 'menusPressItem(path: [String!]!)')],
           ['an app menu bar read that may list the Apple menu', swap('contribution', 'its menus in order, without the Apple menu, with', 'its menus in order, with')],
           ['a read description that allows opening', swap('contribution', 'Koine never opens a menu, brings the app to the front or sends a key. A submenu', 'A submenu')],
-          ['a press description without the limit of an item with the same title', swap('contribution', 'If the app puts another item with the same title and shortcut in the place of the item, Koine cannot tell the two apart, and it presses the new item. ', '')],
-          ['an Apple menu press description without the items that act at once', swap('contribution', ', and Restart and Shut Down each have an item that acts at once, without asking', '')],
+          ['a press description without the limit of a menu that looks the same', swap('contribution', 'If the app moves its items so that every title and shortcut of the menu stays the same, such as two items of one title that trade places, Koine cannot tell the two apart. ', '')],
+          ['a press description that checks the item alone', swap('contribution', 'Every other title and shortcut of that menu must also be the same as in the read. ', '')],
+          ['an Apple menu press description without the items that act at once', swap('contribution', ', and Restart, Shut Down and Log Out each have an item that acts at once, without asking', '')],
+          ['an app menu bar read that admits an Apple menu in a later place', swap('contribution', 'READ NO_MENU_BAR MISPLACED_APPLE_MENU PROTECTED_TARGET', 'READ NO_MENU_BAR PROTECTED_TARGET')],
           ['an empty submenu reported as known', swap('contribution', 'enum MenusSubmenu { NONE LISTED UNKNOWN }', 'enum MenusSubmenu { NONE LISTED EMPTY UNKNOWN }')],
           ['an app press that accepts an Apple menu item', swap('contribution', 'PRESSED CHANGED HAS_SUBMENU DISABLED APPLE_MENU_ITEM PROTECTED_TARGET', 'PRESSED CHANGED HAS_SUBMENU DISABLED PROTECTED_TARGET')],
           ['a receipt that carries the item', swap('contribution', '  outcome: MenusItemPressOutcome!\n', '  outcome: MenusItemPressOutcome!\n  item: MenusItem\n')],

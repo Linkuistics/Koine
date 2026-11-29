@@ -379,6 +379,15 @@ unavailable and require a fresh list and selection. So the requirement accepts
 the extra interaction, and it does not require a stable selection across every
 refresh of a menu. Duplicate titles are not enough to establish identity.
 
+Public Accessibility names a menu item by its place in its menu. So Koine
+invalidates conservatively. It refuses a selection when any title or shortcut
+of its menu changed after the listing. Antony chose this rule on 29 November
+2026, from the evidence of the [menu probe](../verification/app-menus-vm.md).
+
+A menu whose titles and shortcuts all stay the same, in their order, can still
+hide a replacement. Two entries of one title can trade places, for example.
+Koine accepts that native limit.
+
 #### Scenario: disabled, removed or inaccessible selection
 
 Koine does not invoke an item that is now disabled or no longer in its menu as

@@ -2125,7 +2125,7 @@ no disclosure feature of the host.
 | Capability | Disclosure in Koine 0.8.0 |
 | --- | --- |
 | `menus:read` | Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control. |
-| `menus:control` | Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart and Shut Down each have an item that acts at once, without asking. |
+| `menus:control` | Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. The other titles and shortcuts of its menu must also be unchanged. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking. |
 
 Koine 0.8.0 adds two sentences to the end of the `desktop:control` text of
 Koine 0.6.0. They state the same Apple menu reach. A grant gets it only with
@@ -2137,8 +2137,8 @@ advertises no new feature. The two sentences are these:
 
 > With menus:control in the same grant, it presses the items of the Apple
 > menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log
-> Out. Restart and Shut Down each have an item that acts at once, without
-> asking.
+> Out. Restart, Shut Down and Log Out each have an item that acts at once,
+> without asking.
 
 <!-- tc: on -->
 

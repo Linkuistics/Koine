@@ -7,7 +7,9 @@ Serve the two press operations in the menus provider, with L and G tests.
 ## Context
 
 - The design leaf `menu-bar-k3` fixes the operations, the comparison before a
-  press, the refusals and the descriptions.
+  press, the refusals and the descriptions. The integration `menu-bar-k9`
+  changed the comparison after the review `menu-bar-k8`. Its running log
+  records Antony's choice of the check of the whole menu.
 - The verification record of `menu-probe-k2` says how a press behaves in an
   app in the background. It also says what happens to a replaced element.
 - `menus-read-k4` serves the bundle that this leaf extends.
@@ -19,15 +21,24 @@ Serve the two press operations in the menus provider, with L and G tests.
 - Under menus control, the press on app items presses one listed item without
   a submenu, through `AXPress`.
 - The press acts only while Koine holds the same element, and while the item
-  is enabled with the same title and shortcut. Otherwise it refuses and
-  presses nothing.
+  is enabled with the same title and shortcut. The other titles and shortcuts
+  of its menu must be unchanged, and a read of this provider run must have
+  issued the check digits. Otherwise it refuses and presses nothing.
+- Before `AXPress`, each press tests the live place of the element. An app
+  item must be under a later menu bar item, outside the Apple menu by its
+  content. An Apple menu item must be under the first menu bar item, in the
+  Apple menu by its content.
+- A press uses the deadline of a read, and it never starts `AXPress` after the
+  deadline or after cancellation.
 - Under menus control and desktop control, the Apple menu press presses one
   item of the Apple menu, under the same comparison.
 - Each press refuses the Koine process, an item of the other press operation
   and a stale item.
 - Neither press adds an activation or focus call. A receipt says only that
   Koine pressed the item.
-- L tests cover the decision to press or refuse, from plain values.
+- L tests cover the decision to press or refuse, from plain values. They
+  cover a change elsewhere in the menu, an item whose live place moved under
+  the other menu, and check digits that a client built.
 - G tests cover the authority. Menus control alone cannot press an Apple menu
   item, and desktop control alone cannot either. A menus read grant cannot
   press.

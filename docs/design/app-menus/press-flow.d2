@@ -10,8 +10,9 @@ Held: "Reference names a\nheld element?" {shape: diamond}
 Koine: "Reference names\nthe Koine process?" {shape: diamond}
 Kind: "Item from the read\nthat this press serves?" {shape: diamond}
 Live: "Process incarnation live, and\nthe menu still lists the element?" {shape: diamond}
-Fresh: "Read the element again\nin one call"
-Same: "Same title and\nshortcut?" {shape: diamond}
+Place: "Live place under the menu\nthat this press serves?" {shape: diamond}
+Fresh: "Read the element and\nthe items of its menu again"
+Same: "Check digits match the titles\nand shortcuts of the menu?" {shape: diamond}
 Sub: "Has a\nsubmenu?" {shape: diamond}
 Enabled: "Enabled?" {shape: diamond}
 Press: "AXPress on the held element\nno keystroke, no activation"
@@ -34,14 +35,16 @@ Held -> Kind: "4 · yes · compares"
 Kind -> Other: "no · refuses"
 Kind -> Live: "5 · yes · lists the menu"
 Live -> Stale: "no · refuses"
-Live -> Fresh: "6 · yes · reads"
-Fresh -> Same: "7 · compares"
+Live -> Place: "6 · yes · follows the parents"
+Place -> Other: "no · refuses"
+Place -> Fresh: "7 · yes · reads"
+Fresh -> Same: "8 · compares"
 Same -> Changed: "no · refuses"
-Same -> Sub: "8 · yes"
+Same -> Sub: "9 · yes"
 Sub -> HasSub: "yes · refuses"
-Sub -> Enabled: "9 · no"
+Sub -> Enabled: "10 · no"
 Enabled -> Disabled: "no · refuses"
-Enabled -> Press: "10 · yes · presses, in front or in the background"
-Press -> Pressed: "11 · returns"
+Enabled -> Press: "11 · yes · presses, in front or in the background"
+Press -> Pressed: "12 · returns"
 Press -> Failed: "Accessibility error"
 Key: "Key\nDashed border: a refusal, Koine pressed nothing\nCapitals: an outcome of the receipt\nLower case: a GraphQL error" {shape: text; near: bottom-right}

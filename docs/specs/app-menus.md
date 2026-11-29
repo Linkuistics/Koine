@@ -40,14 +40,16 @@ opens a menu, brings the app to the front or sends a key.
 
 The client presses an item under `menus:control`, with the reference that the
 read gave. Koine holds the Accessibility element of each listed item. Before a
-press, it reads that element again and compares the item with the read. It
-presses only while the menu still lists the element and the item is enabled
-with the same title and shortcut. Then it performs the Accessibility press
-action, with no keystroke and no activation call.
+press, it reads that element and the other items of its menu again, and it
+compares them with the read. It presses only while the menu still lists the
+element and the item is enabled with the same title and shortcut. Each other
+title and shortcut of that menu must also be unchanged. Then it performs the
+Accessibility press action, with no keystroke and no activation call.
 
 A press on an item of the Apple menu is a separate operation. It needs
 `menus:control` and `desktop:control`, because those items act on the whole
-Mac. Each refusal that presses nothing is an outcome of the receipt, as in
+Mac. Each press tests the live menu bar again, so an item of the Apple menu
+never passes the press of app items. Each refusal that presses nothing is an outcome of the receipt, as in
 [app input](app-input.md#solution). A provider error carries a kind and a
 message, and no reason that a client can read.
 
@@ -128,17 +130,28 @@ neither the owner nor the identifier of the bar item tells the Apple menu
 apart. Its items do. Each item has a selector name of the system as its
 identifier, and the first item has `_aboutThisMacRequested:`.
 
-Koine treats the first menu bar item of each app as the place of the Apple
-menu. The read of the app menu bar never lists that menu, whatever it holds.
-The read of the Apple menu lists it only when its menu holds an item with the
-identifier `_aboutThisMacRequested:`. Otherwise the status is
-`NO_APPLE_MENU`, and the read lists nothing.
+Koine uses two signals, the place and the content:
 
-This rule fails safe. A later macOS release that changes the identifiers can
-hide the Apple menu from both reads. It cannot let `menus:control` alone press
-Sleep or Shut Down, because the first menu is never a menu of the app. The
-cost is one menu. An app whose first menu is not the Apple menu loses that
-menu from both reads. No app in the probe had such a menu bar.
+- **The place.** The first menu bar item is the place of the Apple menu. The
+  read of the app menu bar never lists that menu, whatever it holds.
+- **The content.** A menu that holds an item with the identifier
+  `_aboutThisMacRequested:`, at any depth, is the Apple menu.
+
+The read of the Apple menu lists the first menu only when its content names
+it. Otherwise the status is `NO_APPLE_MENU`, and the read lists nothing. The
+read of the app menu bar reports the status `MISPLACED_APPLE_MENU` when a
+later menu holds that identifier, and it lists nothing. Each press tests both
+signals again on the live menu bar, as "The check before a press" states.
+
+So `menus:control` alone reaches an item of the Apple menu only when both
+signals fail together. A macOS release would have to move the Apple menu from
+the first place and also change its identifiers. In the probe, six apps on
+macOS 27.0.1 put About This Mac in the first menu, at depth 0. No menu of an
+app held an identifier of the Apple menu. A new macOS release needs a new run
+of the probe.
+
+The place signal costs one menu. An app whose first menu is not the Apple menu
+loses that menu from both reads. No app in the probe had such a menu bar.
 
 ### Items
 
@@ -243,22 +256,37 @@ The provider reads in this order:
 5. It reads the `AXMenuBar` attribute of the app. When the app gives none, the
    status is `NO_MENU_BAR`.
 6. It walks each menu bar item that the read covers, the `AXMenu` under it,
-   and each item and submenu in turn. It reads the fields of each item with
-   one `AXUIElementCopyMultipleAttributeValues` call. It performs no action.
-7. It holds the element of each listed item, and the status is `READ`.
+   and each item and submenu in turn. It reads the fields and the identifier
+   of each item with one `AXUIElementCopyMultipleAttributeValues` call. It
+   performs no action.
+7. At a read of the app menu bar, a later menu that holds the identifier of
+   About This Mac gives `MISPLACED_APPLE_MENU`. The read then holds nothing.
+8. It holds the element of each listed item, and the status is `READ`.
 
 The read of the Apple menu covers the first menu bar item alone. The read of
 the app menu bar covers every other menu bar item.
 
 A walk visits each element once, so its time grows with the size of the
 menus. In the probe, a read took between 79 ms and 3.9 s, and the read of
-Safari in the background was the slowest. The engine stops each request after
-5 s, and it gives a provider no deadline. So the provider bounds its own walk:
+Safari in the background was the slowest. The engine answers each request
+after 5 s, and it gives a provider no deadline. Then it cancels the request,
+but a call that is in native code continues. So the provider bounds its own
+walk with one deadline:
 
-- It sets a messaging timeout of 2 s on each element, as the desktop provider
-  does.
-- It stops the walk 4 s after it starts. The read then fails.
-- An Accessibility call that fails during the walk fails the read.
+- The deadline is 4 s after the provider starts the read.
+- Before each Accessibility call, the provider sets the messaging timeout of
+  the element. The timeout is 2 s, or the time left before the deadline when
+  that is less.
+- The provider starts no call after the deadline, or after the engine cancels
+  the request. It never sets a timeout of 0, because 0 gives the element the
+  global timeout of the process.
+- When the deadline passes, when the engine cancels the request, or when a
+  call fails, the read fails.
+
+So a call can end after the deadline only by the time that macOS takes to
+return from its timeout. The deadline starts when the provider starts the
+read, after the engine admits the request. The admission and the answer share
+the last second of the 5 s of the engine.
 
 A failed read reports `failed`, and it returns no partial tree. So a list of
 menus is complete or absent, and the client reads again.
@@ -271,9 +299,13 @@ menus is complete or absent, and the client reads again.
 - **An unknown submenu can be empty.** Koine cannot tell it from a submenu
   that the app fills when it opens.
 - **A slow app fails the read.** A read fails when an element does not answer
-  within 2 s, or when the walk takes more than 4 s.
+  within its timeout, or when the walk reaches its deadline 4 s after it
+  starts.
 - **The first menu is never a menu of the app.** An app whose first menu is
   not the Apple menu loses that menu from both reads.
+- **An Apple menu in another place stops the read.** When a later menu holds
+  the identifier of About This Mac, the read of the app menu bar lists
+  nothing.
 - **Koine infers a separator.** A disabled item with no title, no shortcut and
   no submenu reads as a separator.
 - **A title comes from Accessibility.** It can differ from the title on the
@@ -291,13 +323,19 @@ one listed item. Its form is
 - `<session>` names the run of the provider that holds the element, as 16
   hexadecimal digits. A reference from another run names nothing.
 - `<token>` names the held element in that run.
-- `<check>` is the first 16 hexadecimal digits of the SHA-256 digest of the
-  title and the shortcut that the read gave. The shortcut counts as its
+- `<check>` is the first 16 hexadecimal digits of an HMAC-SHA256. It covers
+  the other parts of the reference, and the title and the shortcut that the
+  read gave. It also covers the titles and the shortcuts of every item of
+  the menu that lists the element, in their order. A shortcut counts as its
   character, its key code, its glyph and its raw mask.
+- The key of the HMAC is a random secret of 32 bytes. The provider makes a new
+  key when its run starts. It never serves the key, and it never writes it to
+  disk.
 
 The provider compares each listed element with the elements that it holds for
 that process, by `CFEqual`. So one element keeps one token across reads. Two
-reads give it the same reference while its title and shortcut stay the same.
+reads give it the same reference while the titles and the shortcuts of its
+menu stay the same.
 Two items of one title are two elements. In the probe, the two "Start Page"
 items of Safari's Window menu were distinct under `CFEqual`, and each press
 acted on its own window.
@@ -315,10 +353,23 @@ A held element follows its place, not its item. In the probe, TextEdit
 replaced its Open Recent entries. Each held element then answered with the
 title of the entry now at its place, and `CFEqual` called it equal to the
 fresh element there. So the element alone cannot show that the app replaced
-the item. The check digits bind each reference to the title and the shortcut
-that its read saw.
+the item. The check digits bind each reference to the item and to its menu,
+as its read saw them.
 
-The design rejected four other identities:
+The check of the whole menu is conservative, as the requirements permit. When
+TextEdit opened `gamma.txt`, its Open Recent menu grew from 5 items to 6, and
+every entry moved down one place. So the check refuses each old reference into
+that menu, even when an entry keeps its title. A press also refuses after an
+unrelated change in the same menu, and the client reads again. Antony chose
+this rule on 29 November 2026.
+
+The key makes the check digits a proof that a read of this run issued them.
+A client that builds a reference, or edits one, cannot compute check digits
+that pass. So a press acts only on the values that a read listed for that
+element and its menu. A reference that fails the check gets the outcome
+`CHANGED`, and Koine presses nothing.
+
+The design rejected six other identities:
 
 - **A path of titles.** Titles repeat in one menu. Safari's File menu lists
   "Close Window" twice and "Save As…" twice, and each pair differs only in
@@ -327,6 +378,12 @@ The design rejected four other identities:
 - **The `AXIdentifier` attribute.** Many items have none, and Zed and Obsidian
   give none to their menu bar items.
 - **The held element alone.** It passes the replaced Open Recent entry.
+- **The title and the shortcut of the item alone.** They pass a replacement
+  with the same title and shortcut. When the first of two Safari windows
+  titled "Start Page" closes, the entry of the second moves into its place.
+  Then a check of the item alone presses the second window.
+- **A digest with no key.** A client that holds a token can compute the check
+  digits of a replacement that no read listed. Then every check passes.
 - **The values of each read, held by the provider.** A fresh token for each
   read would need a rule that drops old reads, and a client would see its
   references expire.
@@ -341,8 +398,12 @@ Koine presses an item only when all of these hold:
 - The reference names an element that the provider holds, and the process
   incarnation is live.
 - The menu that listed the element still lists it, under `CFEqual`.
-- A fresh read of the element gives the title and the shortcut of the
-  reference.
+- The live place of the element matches the press. An app item is under a
+  later menu bar item. No menu above it is the Apple menu by its content. An
+  Apple menu item is under the first menu bar item, and that menu is the Apple
+  menu by its content.
+- The check digits of the reference match a fresh read. That read gives the
+  title and the shortcut of the element and of each item of its menu.
 - The item has no submenu.
 - The app enables the item.
 
@@ -367,27 +428,45 @@ another item by title, position or path.
 6. When the process incarnation ended, it raises `unavailable`.
 7. It lists the items of the menu that listed the element. When that list does
    not hold the element, it raises `unavailable`.
-8. It reads the title, the shortcut, the enabled state and the submenu of the
-   element in one call. When the title or the shortcut differs from the
-   reference, the outcome is `CHANGED`. Otherwise, a submenu gives
-   `HAS_SUBMENU`, and a disabled item gives `DISABLED`.
-9. It performs `AXPress` on the element, and the outcome is `PRESSED`.
+8. It follows `AXParent` from that menu up to its menu bar item. It finds the
+   place of that item among the children of the live `AXMenuBar`. It reads
+   the identifiers of the items of each menu on the way. The first menu bar item gives
+   `APPLE_MENU_ITEM`. So does a menu on the way that holds the identifier of
+   About This Mac. When Koine cannot follow the way, it raises `unavailable`.
+9. It reads the title, the shortcut, the enabled state and the submenu of the
+   element in one call. It reads the title and the shortcut of each other
+   item of that menu, with one call for each item. When the check digits of
+   the reference do not match these values, the outcome is `CHANGED`.
+   Otherwise, a submenu gives `HAS_SUBMENU`, and a disabled item gives
+   `DISABLED`.
+10. It performs `AXPress` on the element, and the outcome is `PRESSED`.
 
-Steps 1 to 8 press nothing. When Accessibility reports an error at step 9,
+Steps 1 to 9 press nothing. When Accessibility reports an error at step 10,
 the result is `failed`, because the app can have acted.
 
+A press uses the deadline and the timeouts of a read, from the moment that it
+starts. It starts `AXPress` only before the deadline, and only when the engine
+did not cancel the request. Otherwise the result is `failed`, and Koine
+pressed nothing.
+
 A changed item needs a fresh read, so `CHANGED` comes before `DISABLED`. A
-disabled item keeps its reference. Antony decided on 29 November 2026 that
-Koine refuses a disabled item and adds no activation. A client that needs a
+disabled item keeps its reference.
+
+Antony decided on 29 November 2026 that Koine refuses a disabled item and adds
+no activation. A client that needs a
 window item of an app in the background focuses a window of that app first,
 with `desktopFocusWindow` under `desktop:control`. Then it presses the same
-reference again, in a later request.
+reference again, in a later request. When the focus changes a title or a
+shortcut in that menu, such as the title of Edit > Undo, that press gives
+`CHANGED`. Then the client reads again and presses the new reference.
 
 ### Pressing an item of the Apple menu
 
 `menusPressAppleMenuItem(item:)` presses one item of the Apple menu under
-`menus:control` and `desktop:control`. It acts in the same order, with one
-change at step 5. When the item came from a read of the app menu bar, the
+`menus:control` and `desktop:control`. It acts in the same order, with changes
+at steps 5 and 8. At step 5, an item from a read of the app menu bar gives
+`APP_MENU_ITEM`. At step 8, the element must be under the first menu bar item,
+and that menu must hold the identifier of About This Mac. Otherwise the
 outcome is `APP_MENU_ITEM`.
 
 The Apple menu press is an operation of its own, because Koine fixes the
@@ -398,11 +477,12 @@ app. The [provider authority decision](../adr/provider-authority-follows-effects
 records this rule and the options that it rejects.
 
 The items include Sleep, Restart, Shut Down, Lock Screen and Log Out.
-"Restart…" and "Shut Down…" ask before they act. But each has an Option-key
-alternate, "Restart" and "Shut Down", that acts at once. The probe found their
-identifiers, `_restartNowRequested:` and `_shutDownNowRequested:`. No test or
-acceptance run of Koine 0.8.0 presses any of these items. About This Mac is the
-press that proves the operation.
+"Restart…", "Shut Down…" and "Log Out" with the name of the user ask before
+they act. But each has an Option-key alternate without the ellipsis, which
+acts at once. The trees of the probe hold their identifiers:
+`_restartNowRequested:`, `_shutDownNowRequested:` and `_logOutNowRequested:`.
+No test or acceptance run of Koine 0.8.0 presses any of these items. About This
+Mac is the press that proves the operation.
 
 ### What a press reaches
 
@@ -428,9 +508,13 @@ enabled. They lost only the window items of the Window menu, which macOS adds.
 
 ### Limits of a press
 
-- **An item with the same title and shortcut.** The app can put another item
-  with the same title and shortcut at the place of the held element. Then the
-  check passes, and Koine presses the new item.
+- **A menu that looks the same.** The app can move its items so that every
+  title and shortcut of the menu stays the same, in its order. Two items of
+  one title can trade places, for example. Then the check passes, and Koine
+  presses the item now at the place of the held element.
+- **A change elsewhere in the menu refuses.** A press refuses when any title
+  or shortcut of its menu changed since the read, also for an unrelated item.
+  The client reads again.
 - **The race.** The app can change the menu between the check and the press.
   Then the press acts on the item at that place.
 - **A disabled item.** An app in the background disables many window and
@@ -481,11 +565,13 @@ In the probe, neither a read nor a press raised a permission dialog.
 | A target that is Koine, at a read | The status `PROTECTED_TARGET`, with no error and no list. |
 | An app that gives no menu bar | The status `NO_MENU_BAR`, with no error and no list. |
 | A first menu without the identifier of About This Mac, at a read of the Apple menu | The status `NO_APPLE_MENU`, with no error and no list. |
-| An element that does not answer, a failed Accessibility call, or a walk longer than 4 s | `failed`, with no partial list. |
+| A later menu that holds the identifier of About This Mac, at a read of the app menu bar | The status `MISPLACED_APPLE_MENU`, with no error and no list. |
+| An element that does not answer, a failed Accessibility call, a cancelled request, or a walk that reaches its deadline | `failed`, with no partial list. |
 | An item reference that is malformed, of the wrong kind, from another run or for no held element. An ended process, or an item that its menu no longer lists. | `unavailable`. Koine pressed nothing. |
 | An item in Koine | The outcome `PROTECTED_TARGET`, with no error. Koine pressed nothing. |
-| An item of the other press operation | The outcome `APPLE_MENU_ITEM` or `APP_MENU_ITEM`, with no error. Koine pressed nothing. |
-| A changed title or shortcut, a submenu, or a disabled item | The outcome `CHANGED`, `HAS_SUBMENU` or `DISABLED`, with no error. Koine pressed nothing. |
+| An item of the other press operation, by the read that listed it or by its live place | The outcome `APPLE_MENU_ITEM` or `APP_MENU_ITEM`, with no error. Koine pressed nothing. |
+| A changed title or shortcut in the menu of the item, check digits that a read did not issue, a submenu, or a disabled item | The outcome `CHANGED`, `HAS_SUBMENU` or `DISABLED`, with no error. Koine pressed nothing. |
+| A check that does not finish before the deadline, or a cancelled request, at a press | `failed`. Koine pressed nothing. |
 | An Accessibility error at the press itself | `failed`. Koine cannot say whether the app acted. |
 | No front app, or an absent or non-app captured process, at a capture | Null, with no error. |
 
@@ -532,9 +618,12 @@ The seams are the ones that Antony agreed for this grove:
 - **L.** A test target `MenusProviderLogicTests` feeds plain values to the
   pure menus logic, and nothing reaches Accessibility. It covers the fields of
   an item, the shortcut mask, the separator and the unknown submenu. It covers
-  the split of the Apple menu from the menus of the app, and the check digits.
-  It also covers the decision to press or refuse after a fresh read, the
-  refusal of a submenu and the refusal of Koine.
+  the split of the Apple menu from the menus of the app, and an Apple menu in
+  a later place. It covers the check digits, the refusal after a change
+  elsewhere in the menu, and the refusal of check digits that a client built. It also covers the decision to press or refuse after a
+  fresh read, the refusal of a submenu and the refusal of Koine. It covers an
+  item whose live place moved under the other menu, and the deadline of each
+  call.
 - **G.** `KoineServerTests` load the real menus bundle and query it over
   loopback. A menus read grant cannot press. Input and desktop grants cannot
   read or press menus. Menus control alone cannot press an Apple menu item,

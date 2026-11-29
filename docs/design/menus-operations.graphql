@@ -48,6 +48,7 @@ query AppleMenu($target: Reference!) {
 # Every outcome except PRESSED means that Koine pressed nothing. CHANGED means read again. DISABLED means that the app
 # disables the item now, often because it is in the background. The client can then focus a window of the app with
 # desktopFocusWindow under desktop:control, and press the same reference again in a later request, once the app is in front.
+# CHANGED then means that the focus changed a title or a shortcut in that menu, such as Edit > Undo, so the client reads again.
 mutation PressItem($item: Reference!) {
   menusPressItem(item: $item) { outcome }
 }

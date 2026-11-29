@@ -9,7 +9,8 @@ disclosures. Add L and G tests.
 ## Context
 
 - The design leaf `menu-bar-k3` fixes the schema, the descriptions, the
-  version numbers and the disclosure texts.
+  version numbers and the disclosure texts. The integration `menu-bar-k9`
+  changed them after the review `menu-bar-k8`. Its running log records why.
 - The commit of `input-keystrokes-k4` first bundled input. It shows each file
   that a new bundle touches. These are the package manifest, the provider
   directory, the sealed catalogue and the tests. They also include the build,
@@ -28,11 +29,19 @@ disclosures. Add L and G tests.
   order, without the Apple menu. Each item has the fields that the root brief
   lists. An empty submenu reads as not yet known.
 - The read of the Apple menu lists the Apple menu on its own.
+- The read of the app menu bar reports `MISPLACED_APPLE_MENU` when a later
+  menu holds the identifier of About This Mac.
+- Each item reference carries check digits under the secret key of the
+  provider run. They cover the item and every title and shortcut of its menu.
+- A read has one deadline, 4 s after it starts. Each call has a timeout of 2 s
+  or the time left, whichever is less, and no call starts after the deadline
+  or after cancellation.
 - No read opens a menu, activates an app or sends a key.
 - The core serves the menus disclosures, and the descriptions state the reach
   and the limits.
 - L tests in `MenusProviderLogicTests` cover the item fields, the split of the
-  Apple menu and the unknown submenu.
+  Apple menu and the unknown submenu. They also cover an Apple menu in a later
+  place, the keyed check digits and the deadline of each call.
 - G tests cover the authority, the descriptions and the served disclosures.
 - `swift test` passes, and the documents that the design leaf named describe
   the served state.

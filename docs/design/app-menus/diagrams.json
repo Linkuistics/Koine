@@ -1,6 +1,6 @@
 {
   "title": "App menus · Koine 0.8.0 design",
-  "intro": "The menus provider of the app menu bar: target capture, a read of the app menu bar, a read of the Apple menu, and a press on one listed item. Every view is the design of the menu-bar-k3 leaf, and a review leaf will challenge it. Each graph has its entry at the dark node labelled Start here, and numbered arrows give the order of the steps. The contract is docs/specs/app-menus.md.",
+  "intro": "The menus provider of the app menu bar: target capture, a read of the app menu bar, a read of the Apple menu, and a press on one listed item. Every view is the design of the menu-bar-k3 leaf, with the repairs of menu-bar-k9 after the review menu-bar-k8. Each graph has its entry at the dark node labelled Start here, and numbered arrows give the order of the steps. The contract is docs/specs/app-menus.md.",
   "groups": [
     {
       "id": "reads",
@@ -21,7 +21,7 @@
   "discussion": {
     "title": "Read the app menu bar and press one listed item",
     "status": "Proposed, from decisions that Antony settled",
-    "summary": "Antony settled the scope, the separate Apple menu and its grants in plan-k1, and the refusal of a disabled item in menu-probe-k2. This design fixes the shapes: a flat list of items per menu, an item reference that carries check digits of the title and the shortcut, and a fail-safe rule that never lists the first menu bar item as a menu of the app. A review leaf will challenge it before implementation.",
+    "summary": "Antony settled the scope, the separate Apple menu and its grants in plan-k1, and the refusal of a disabled item in menu-probe-k2. This design fixes the shapes: a flat list of items per menu, an item reference that carries check digits of the item and its menu, keyed by the provider run, and two signals for the Apple menu, its place and its content. The review menu-bar-k8 challenged it, and menu-bar-k9 repaired the check digits, the Apple menu boundary and the time bound. Antony chose the check of the whole menu in menu-bar-k9.",
     "diagramIds": [
       "model",
       "press-flow",
@@ -30,11 +30,11 @@
     "updatedDiagrams": [
       {
         "id": "model",
-        "summary": "New: the split of the first menu bar item, the two reads and the held elements."
+        "summary": "Changed in menu-bar-k9: a later menu that holds the identifier of About This Mac stops the read of the app menu bar, and the check digits are keyed."
       },
       {
         "id": "press-flow",
-        "summary": "New: the check before a press, with every refusal before AXPress."
+        "summary": "Changed in menu-bar-k9: the press tests the live place of the item, and then it reads the item and every item of its menu again."
       },
       {
         "id": "authority",
@@ -50,7 +50,7 @@
       "renderer": "svg",
       "source": "model.d2",
       "rendered": "model.svg",
-      "caption": "Proposed. Koine treats the first menu bar item as the place of the Apple menu. The read of the app menu bar never lists it. The read of the Apple menu lists it only when it holds the identifier of About This Mac. So a change of identifiers can hide the Apple menu, but it cannot let menus:control alone press Sleep. Each read gives one flat list of items per menu, with a depth, and holds the element of each listed item."
+      "caption": "Proposed. Koine recognises the Apple menu by two signals: the first menu bar item is its place, and the identifier of About This Mac is its content. The read of the app menu bar never lists the first menu, and it lists nothing when a later menu holds that identifier. The read of the Apple menu lists the first menu only when it holds the identifier. Each read gives one flat list of items per menu, with a depth, and holds the element of each listed item."
     },
     {
       "id": "press-flow",
@@ -59,7 +59,7 @@
       "renderer": "svg",
       "source": "press-flow.d2",
       "rendered": "press-flow.svg",
-      "caption": "Proposed. Koine checks consent and refuses a reference that names the Koine process. Then it resolves the held element and refuses an item of the other press. It checks that the menu still lists the element, reads the item again, and refuses a changed title or shortcut, a submenu and a disabled item, in that order. Then it performs AXPress, with no keystroke and no activation. A disabled item keeps its reference, so a client focuses a window of the app and presses again."
+      "caption": "Proposed. Koine checks consent and refuses a reference that names the Koine process. Then it resolves the held element and refuses an item of the other press. It checks that the menu still lists the element, and that the live place of the element is under the menu that this press serves. Then it reads the item and the other items of its menu again. It refuses check digits that do not match, a submenu and a disabled item, in that order. Then it performs AXPress, with no keystroke and no activation. A disabled item keeps its reference, so a client focuses a window of the app and presses again. When the focus changes a title in that menu, the press gives CHANGED, and the client reads again."
     },
     {
       "id": "authority",

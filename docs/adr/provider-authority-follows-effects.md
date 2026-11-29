@@ -41,7 +41,9 @@ merely an input target.
 
 Menus must discover and check each window-bound menu selection itself. When
 menus cannot identify the selected target, it refuses. It does not retarget by
-title.
+title. The
+[public Accessibility decision](desktop-automation-uses-public-accessibility.md)
+states the native limit of menu item identity that Koine accepts.
 
 The separation permits menu authority without input authority, and either one
 without desktop control. Workspace launch, open and reveal also require desktop
