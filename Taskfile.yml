@@ -2569,6 +2569,14 @@ tasks:
       - shfmt -d -i 4 scripts/host-check-app-input.sh
       - scripts/host-check-app-input.sh {{.CLI_ARGS}}
 
+  app:vm-verify-app-menus:
+    desc: The V seam of the app menu bar (Koine 0.8.0, menus 1.0.0), in ONE clone of the prepared launcher image (task launchers:prepare), on the signed bundle - the menus disclosures and the Apple menu sentences of desktop control in the create-grant view, the request view and the grant list before and after a restart, and the served descriptions; reads of the app menu bars of Safari, Finder, TextEdit, Zed, Zotero and Obsidian in the background and of the Apple menu, each agreeing with the independent Accessibility reader, with no menu opened and no front change as the menu witness sees it; under menus control alone, presses of Safari New Tab with TextEdit in front, TextEdit New with Safari in front and the Finder path bar item in front, each with its witness; refusals of a disabled item, an item with a submenu (HAS_SUBMENU) and a replaced Open Recent entry; the two Safari windows of one title; About This Mac refused with menus control alone and opened with desktop control too; and no permission dialog (docs/verification/app-menus-acceptance-vm.md; never on the host, never a system action). Not the menu bar item of Koine, which app:vm-verify-menu-bar checks. Exit 3 means a read disagreed with the reader, 4 a permission dialog (stop and ask Antony), 5 a press that did not act, and 6 a read or press that was not passive
+    cmds:
+      - bash -n scripts/vm-verify-app-menus.sh
+      - shellcheck -x scripts/vm-verify-app-menus.sh scripts/vm-app-menus-accept-guest.sh
+      - shfmt -d -i 4 scripts/vm-verify-app-menus.sh scripts/vm-app-menus-accept-guest.sh
+      - scripts/vm-verify-app-menus.sh
+
   app:vm-verify-latency:
     desc: Measure, in a clean TestAnyware macOS VM on the signed bundle, warm query-to-choices and selection-to-focus latency in the keyboard workflow - a rotation of switches between two same-titled Finder windows and a TextEdit document, each starting from an asserted window and following real keystrokes in it - and print the observed distribution as a report, never a target
     cmds:
@@ -2677,6 +2685,7 @@ tasks:
       - task: compat:released-0.4.1
       - task: compat:released-0.5.0
       - task: compat:released-0.6.0
+      - task: compat:released-0.7.0
       - scripts/build-compat-pairs.sh {{.CONFIGURATION | default "debug"}}
 
   compat:verify:
@@ -2713,6 +2722,11 @@ tasks:
     desc: Build the released Koine 0.6.0 (the revision scripts/released-0.6.0.json pins, tag v0.6.0), never from this working tree, in a tree of its own under .build/compat/<configuration>/released-0.6.0 - its host, framework and desktop provider, and its sealed, approved Desktop 1.0.2 and Workspace 1.0.2 bundles kept apart in bundled/ with a record of their digests; the released host whose sealed catalogue keeps input reserved-only, so it refuses this tree's input 1.0.0 before load (CONFIGURATION=debug|release)
     cmds:
       - scripts/build-retained-workspace.sh {{.CONFIGURATION | default "debug"}} scripts/released-0.6.0.json
+
+  compat:released-0.7.0:
+    desc: Build the released Koine 0.7.0 (the revision scripts/released-0.7.0.json pins, tag v0.7.0), never from this working tree, in a tree of its own under .build/compat/<configuration>/released-0.7.0 - its host, framework and desktop provider, and its sealed, approved Desktop 1.0.2 and Workspace 1.0.2 bundles kept apart in bundled/ with a record of their digests; compat:build adds its input 1.0.0 and its selection host. The released host whose sealed catalogue keeps menus reserved-only, so it refuses this tree's menus 1.0.0 before load (CONFIGURATION=debug|release)
+    cmds:
+      - scripts/build-retained-workspace.sh {{.CONFIGURATION | default "debug"}} scripts/released-0.7.0.json
 
   compat:workspace-baseline-verify:
     desc: Hold the retained workspace 1.0.0 bundle to what it shipped with - its pinned identity and SDL, the 1.0.0 profile served by that revision's own host bundling it, and that revision's workspace suites (logic, composition, installations, schema and catalogue conformance, and the short-path N subjects loading the bundle) - each first seen red against a mutated copy (CONFIGURATION=debug|release; needs compat:workspace-baseline)

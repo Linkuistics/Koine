@@ -36,6 +36,16 @@
 #             and its own bundled Desktop 1.0.2 and Workspace 1.0.2, in
 #             released-0.6.0/selection-hosts: the host that the signed 0.6.0 application
 #             is, headless, which refuses a per-user input bundle before load.
+#   menus     the newer tree's menus provider (release/schema 1.0.0) is in
+#             newer/products/MenusProviders, sealed and approved as the application
+#             seals it. Its old side is the released Koine 0.7.0, under released-0.7.0,
+#             whose sealed catalogue keeps menus reserved-only. Its own input provider
+#             is built here into released-0.7.0/InputProviders, so its sealed root
+#             holds the three bundles of the 0.7.0 application. That tree's own scripts
+#             build its selection host as its "production" host, around its own
+#             Desktop 1.0.2 and Workspace 1.0.2, in released-0.7.0/selection-hosts.
+#             That host keeps input reserved-only as well as menus, which is the one
+#             change that the 0.7.0 tree makes to its shipped catalogue there.
 #
 # Nothing built in one tree sees the other: a pair is put together only when
 # scripts/verify-compat-pairs.py installs one tree's bundle under the other
@@ -67,6 +77,10 @@ mkdir -p "${PAIRS}"
 }
 [ -f "${PAIRS}/released-0.6.0/retained.json" ] || {
     echo "Error: ${PAIRS}/released-0.6.0/retained.json does not exist. Run: task compat:released-0.6.0" >&2
+    exit 1
+}
+[ -f "${PAIRS}/released-0.7.0/retained.json" ] || {
+    echo "Error: ${PAIRS}/released-0.7.0/retained.json does not exist. Run: task compat:released-0.7.0" >&2
     exit 1
 }
 
@@ -204,6 +218,15 @@ unset FIXTURE_ADDITIONAL
     Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
 )
 
+# The menus provider of the newer tree, in the same way.
+(
+    cd "${PAIRS}/newer/src"
+    PRODUCTS="$(cd "${PAIRS}/newer/products" && pwd -P)"
+    rm -rf "${PRODUCTS}/MenusProviders"
+    BUNDLE="$(Providers/MenusProvider/build.sh "${PRODUCTS}/PackageFrameworks" "${PRODUCTS}/MenusProviders")"
+    Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
+)
+
 # The released Koine 0.6.0 as its signed application selects: the released tree's own selection host, assembled
 # and signed by that tree's own scripts/build-selection-hosts.py as its "production" host. That host carries the
 # released App/ProviderCatalogue.json verbatim, which keeps input reserved-only, around the released Desktop 1.0.2
@@ -221,6 +244,36 @@ unset FIXTURE_ADDITIONAL
     rm -rf "${PAIRS}/released-0.6.0/selection-hosts"
     scripts/build-selection-hosts.py "$(swift build -c "${CONFIGURATION}" --show-bin-path)" "${FRAMEWORK}" \
         "${CASES}" "${PAIRS}/released-0.6.0/selection-hosts" production >&2
+)
+
+# The input provider of the released Koine 0.7.0, by that tree's own build definition against its own framework,
+# sealed and approved as its application seals it. With the Desktop 1.0.2 and Workspace 1.0.2 of
+# build-retained-workspace.sh, the sealed root then holds the three bundles of the 0.7.0 application.
+(
+    cd "${PAIRS}/released-0.7.0/src"
+    PRODUCTS="$(cd "${PAIRS}/released-0.7.0/products" && pwd -P)"
+    rm -rf "${PAIRS}/released-0.7.0/InputProviders"
+    BUNDLE="$(Providers/InputProvider/build.sh "${PRODUCTS}/PackageFrameworks" "${PAIRS}/released-0.7.0/InputProviders")"
+    Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
+)
+
+# The released Koine 0.7.0 selection host, assembled and signed by that tree's own scripts/build-selection-hosts.py
+# as its "production" host. Its catalogue is the released App/ProviderCatalogue.json with input reserved-only, as
+# the 0.7.0 tree defines that host. The menus entry is the shipped one, reserved-only. Its two cases are the
+# released Desktop 1.0.2 and Workspace 1.0.2 alone.
+(
+    cd "${PAIRS}/released-0.7.0/src"
+    CASES="$(mktemp -d)"
+    trap 'rm -rf "${CASES}"' EXIT
+    mkdir -p "${CASES}/current-desktop" "${CASES}/current-workspace"
+    /usr/bin/ditto "${PAIRS}/released-0.7.0/bundled/Desktop.koineprovider" "${CASES}/current-desktop/Desktop.koineprovider"
+    /usr/bin/ditto "${PAIRS}/released-0.7.0/bundled/Workspace.koineprovider" \
+        "${CASES}/current-workspace/Workspace.koineprovider"
+    swift build -c "${CONFIGURATION}" --product KoineSelectionHost >&2
+    FRAMEWORK="$(scripts/stage-provider-framework.sh "${CONFIGURATION}")"
+    rm -rf "${PAIRS}/released-0.7.0/selection-hosts"
+    scripts/build-selection-hosts.py "$(swift build -c "${CONFIGURATION}" --show-bin-path)" "${FRAMEWORK}" \
+        "${CASES}" "${PAIRS}/released-0.7.0/selection-hosts" production >&2
 )
 
 echo "${PAIRS}"

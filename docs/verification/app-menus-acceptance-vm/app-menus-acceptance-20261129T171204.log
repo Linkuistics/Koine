@@ -1,0 +1,207 @@
+
+== Start a clean VM (koine-verify-67372)
+waiting for a macOS guest slot: request r-510173d7, place 1, 1 waiter, slots held by no VM
+Setting guest display resolution to 1920x1080 px...
+  set-display-mode: switched main display to 1920x1080 pt @ 1x (1920x1080 px, modeID 10)
+VNC size wait: the first session read 1280x720. Session 2 read 1920x1080 after 0.26 s.
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Gatekeeper: assessments enabled
+
+== Install the signed bundle (ditto zip, testanyware file upload, ditto -x)
+Quarantine attribute: xattr: /Applications/Koine.app: No such xattr: com.apple.quarantine
+--prepared:/Applications/Koine.app/Contents/PlugIns/Desktop.koineprovider
+--validated:/Applications/Koine.app/Contents/PlugIns/Desktop.koineprovider
+--prepared:/Applications/Koine.app/Contents/Frameworks/KoineProviderAPI.framework/Versions/Current/.
+--validated:/Applications/Koine.app/Contents/Frameworks/KoineProviderAPI.framework/Versions/Current/.
+--prepared:/Applications/Koine.app/Contents/PlugIns/Input.koineprovider
+--validated:/Applications/Koine.app/Contents/PlugIns/Input.koineprovider
+--prepared:/Applications/Koine.app/Contents/PlugIns/Workspace.koineprovider
+--validated:/Applications/Koine.app/Contents/PlugIns/Workspace.koineprovider
+--prepared:/Applications/Koine.app/Contents/PlugIns/Menus.koineprovider
+--validated:/Applications/Koine.app/Contents/PlugIns/Menus.koineprovider
+/Applications/Koine.app: valid on disk
+/Applications/Koine.app: satisfies its Designated Requirement
+Identifier=dev.antony.Koine
+CodeDirectory v=20500 size=37468 flags=0x10000(runtime) hashes=1160+7 location=embedded
+Authority=Developer ID Application: Antony Blakey (TA43A4RUP3)
+Authority=Developer ID Certification Authority
+TeamIdentifier=TA43A4RUP3
+/Applications/Koine.app: rejected
+source=Unnotarized Developer ID
+origin=Developer ID Application: Antony Blakey (TA43A4RUP3)
+(spctl assessment did not accept the bundle; recorded, not a failure of this stage)
+alpha.txt
+beta.txt
+front.txt
+gamma.txt
+
+== Launch Koine and create a reading grant in the window
+grant-label at y=411.0 moved to y=311.0 under --dy -10; towards the end is --dy -10
+-rw-------  1 admin  staff  43 Nov 28 22:15 /Users/admin/koine-credential
+
+== The served disclosures include menus read and menus control
+{"case": "disclosures", "variables": {}, "response": {"data": {"koineManagement": {"capabilityDisclosures": [{"capability": "desktop:control", "disclosure": "Focuses a window. Moves and resizes any window of an application with a Dock icon. Focuses a display: Koine raises the front window there, activates its application and moves the pointer to the centre of the display. Nudges the pointer one point to the right and back, so that a hidden pointer becomes visible again. Posts the media keys play/pause, next and previous. macOS sends them to the Now Playing app in Control Center, which is often
+
+== The served descriptions of the reads and the presses state their reach
+description of menusAppMenuBar states: Koine never opens a menu, brings the app to the front or sends a key
+description of menusAppMenuBar states: Item titles can name open windows, recent documents and visited web pages
+description of menusAppleMenu states: its Recent Items submenu can name recent apps and documents
+description of menusPressItem states: So a press can run a destructive item, such as Quit or Empty Trash
+description of menusPressAppleMenuItem states: menus:control AND desktop:control
+description of menusPressAppleMenuItem states: They include Sleep, Restart, Shut Down, Lock Screen and Log Out
+
+== The create-grant view: a new grant shows both menus disclosures and the Apple menu reach of desktop control
+the create-grant view, for menus read: Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control.
+the create-grant view, for menus control: Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. The other titles and shortcuts of its menu must also be unchanged. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+the create-grant view, for desktop control: Focuses a window. Moves and resizes any window of an application with a Dock icon. Focuses a display: Koine raises the front window there, activates its application and moves the pointer to the centre of the display. Nudges the pointer one point to the right and back, so that a hidden pointer becomes visible again. Posts the media keys play/pause, next and previous. macOS sends them to the Now Playing app in Control Center, which is often not the front app. When no app is Now Playing, play/pause can make macOS open Music and bring it to the front. Posts volume up, volume down and mute, which change the output volume of this Mac or mute it. It never clicks, and it never types into an app. While it moves a window, it turns off the enhanced accessibility setting of the application, and then turns it on again. A grant from an earlier Koine version that holds desktop:control gets this reach too. With menus:control in the same grant, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+-rw-------  1 admin  staff  43 Nov 28 22:15 /Users/admin/koine-menus-controller
+
+== The request view: a pending request for menus read, menus control and desktop control shows each disclosure
+{"case": "enrol", "status": 200, "response": {"data": {"koineRequestGrant": {"requestId": "0df3fb22-0e42-48bc-a734-7dcaebbd3470", "comparisonCode": "27PB-7T7T"}}}}
+the request view, for menus read: Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control.
+the request view, for menus control: Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. The other titles and shortcuts of its menu must also be unchanged. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+the request view, for desktop control: Focuses a window. Moves and resizes any window of an application with a Dock icon. Focuses a display: Koine raises the front window there, activates its application and moves the pointer to the centre of the display. Nudges the pointer one point to the right and back, so that a hidden pointer becomes visible again. Posts the media keys play/pause, next and previous. macOS sends them to the Now Playing app in Control Center, which is often not the front app. When no app is Now Playing, play/pause can make macOS open Music and bring it to the front. Posts volume up, volume down and mute, which change the output volume of this Mac or mute it. It never clicks, and it never types into an app. While it moves a window, it turns off the enhanced accessibility setting of the application, and then turns it on again. A grant from an earlier Koine version that holds desktop:control gets this reach too. With menus:control in the same grant, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+
+== The grant list: each grant shows the disclosure of each capability it holds
+{"case": "grants", "variables": {}, "response": {"data": {"koineManagement": {"grants": [{"grantId": "44170a36-4d95-4cfb-b797-098f7721c8cd", "clientLabel": "vm-menus-reader", "capabilities": ["koine:manage", "menus:read"], "state": "ACTIVE"}, {"grantId": "72ec57d4-6ed6-4c8f-8c41-664dd4a14f54", "clientLabel": "vm-menus-controller", "capabilities": ["menus:control"], "state": "ACTIVE"}, {"grantId": "0b9c6389-8485-46d7-8856-29d0b5a221a2", "clientLabel": "menus-requester", "capabilities": ["desktop:control", "menus:control", "menus:read"], "state": "ACTIVE"}]}}}}
+the reading grant's row: Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control.
+the controlling grant's row: Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. The other titles and shortcuts of its menu must also be unchanged. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+the approved grant's row, for menus read: Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control.
+the approved grant's row, for menus control: Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. The other titles and shortcuts of its menu must also be unchanged. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+the approved grant's row, for desktop control: Focuses a window. Moves and resizes any window of an application with a Dock icon. Focuses a display: Koine raises the front window there, activates its application and moves the pointer to the centre of the display. Nudges the pointer one point to the right and back, so that a hidden pointer becomes visible again. Posts the media keys play/pause, next and previous. macOS sends them to the Now Playing app in Control Center, which is often not the front app. When no app is Now Playing, play/pause can make macOS open Music and bring it to the front. Posts volume up, volume down and mute, which change the output volume of this Mac or mute it. It never clicks, and it never types into an app. While it moves a window, it turns off the enhanced accessibility setting of the application, and then turns it on again. A grant from an earlier Koine version that holds desktop:control gets this reach too. With menus:control in the same grant, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an item that acts at once, without asking.
+
+== Give Koine Accessibility consent in System Settings
+
+== Start the apps, and capture each as the front target
+front app: Finder (pid 367)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/367/1795932741922509", "name": "Finder", "bundleIdentifier": "com.apple.finder", "protection": "ADDRESSABLE"}}}}
+front app: Safari (pid 1132)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/1132/1795933007730294", "name": "Safari", "bundleIdentifier": "com.apple.Safari", "protection": "ADDRESSABLE"}}}}
+front app: Zed (pid 1206)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/1206/1795933040467848", "name": "Zed", "bundleIdentifier": "dev.zed.Zed", "protection": "ADDRESSABLE"}}}}
+front app: Zotero (pid 1285)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/1285/1795933049121509", "name": "Zotero", "bundleIdentifier": "org.zotero.zotero", "protection": "ADDRESSABLE"}}}}
+front app: Obsidian (pid 1398)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/1398/1795933172828614", "name": "Obsidian", "bundleIdentifier": "md.obsidian", "protection": "ADDRESSABLE"}}}}
+front app: TextEdit (pid 1410)
+{"case": "front", "variables": {}, "response": {"data": {"menusFrontTarget": {"ref": "koine://menus/target/1410/1795933178484774", "name": "TextEdit", "bundleIdentifier": "com.apple.TextEdit", "protection": "ADDRESSABLE"}}}}
+27.0.1
+/Applications/Safari.app 27.0.1
+/System/Applications/TextEdit.app 1.21
+/Applications/Zed.app 1.30.2
+/Applications/Zotero.app 10.0.6
+/Applications/Obsidian.app 1.14.5
+
+== A captured process incarnation resolves to the same target
+{"case": "target", "variables": {"process": {"pid": 1132, "startedAt": "2026-11-29T06:16:47.730294Z"}}, "response": {"data": {"menusTarget": {"ref": "koine://menus/target/1132/1795933007730294", "name": "Safari", "bundleIdentifier": "com.apple.Safari", "protection": "ADDRESSABLE"}}}}
+no consent dialog on screen (before the reads); universalAccessAuthWarn: running
+no permission dialog: before the reads
+
+== Koine reads each app menu bar in the background, with TextEdit in front, and the probe agrees
+
+== Read Safari in the background
+witness of read-Safari (4092 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Safari (24)","File (28)","Edit (61)","View (108)","History (16)","Bookmarks (32)","Window (55)","Help (3)"],"items":0,"unknown":["History>Recently Closed"]}
+PASSIVE: read-Safari
+AGREE: read-Safari: agree: 8 menus, 327 items, 1 unknown submenus
+apart: 8 menus, first "Safari", with no Apple menu and no About This Mac
+
+== Read Finder in the background
+witness of read-Finder (329 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Finder (14)","File (43)","Edit (24)","View (45)","Go (28)","Window (48)","Help (2)"],"items":0,"unknown":[]}
+PASSIVE: read-Finder
+AGREE: read-Finder: agree: 7 menus, 204 items, 0 unknown submenus
+apart: 7 menus, first "Finder", with no Apple menu and no About This Mac
+
+== Read Zed in the background
+witness of read-Zed (412 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Zed (29)","File (16)","Edit (19)","Selection (15)","View (26)","Go (18)","Run (14)","Window (37)","Help (13)"],"items":0,"unknown":[]}
+PASSIVE: read-Zed
+AGREE: read-Zed: agree: 9 menus, 187 items, 0 unknown submenus
+apart: 9 menus, first "Zed", with no Apple menu and no About This Mac
+
+== Read Zotero in the background
+witness of read-Zotero (476 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Zotero (13)","File (63)","Edit (12)","View (108)","Tools (13)","Window (38)","Help (17)"],"items":0,"unknown":[]}
+PASSIVE: read-Zotero
+AGREE: read-Zotero: agree: 7 menus, 264 items, 0 unknown submenus
+apart: 7 menus, first "Zotero", with no Apple menu and no About This Mac
+
+== Read Obsidian in the background
+witness of read-Obsidian (265 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Obsidian (13)","File (18)","Edit (29)","Insert (21)","Format (16)","View (22)","Window (44)","Help (9)"],"items":0,"unknown":[]}
+PASSIVE: read-Obsidian
+AGREE: read-Obsidian: agree: 8 menus, 172 items, 0 unknown submenus
+apart: 8 menus, first "Obsidian", with no Apple menu and no About This Mac
+
+== Read TextEdit in the background, with Finder in front
+front app: Finder (pid 367)
+witness of read-TextEdit (284 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+{"status":"READ","menus":["TextEdit (14)","File (27)","Edit (57)","Format (73)","View (9)","Window (47)","Help (1)"],"items":0,"unknown":["File><<Import From Device - unlocalized>>"]}
+PASSIVE: read-TextEdit
+AGREE: read-TextEdit: agree: 7 menus, 228 items, 1 unknown submenus
+apart: 7 menus, first "TextEdit", with no Apple menu and no About This Mac
+
+== Koine reads the Apple menu through Safari in the background, and the probe agrees
+front app: TextEdit (pid 1410)
+witness of read-apple (250 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":[],"items":50,"unknown":[]}
+PASSIVE: read-apple
+AGREE: read-apple: agree: the Apple menu, 50 items
+no consent dialog on screen (after the reads); universalAccessAuthWarn: running
+no permission dialog: after the reads
+
+== Control: the witness sees a menu that a click opens
+the witness saw the menu that the click opened
+
+== Control: the witness sees a change of the front app
+front app: Safari (pid 1132)
+the witness saw Safari come to the front
+
+== Press Safari File > New Tab in the background, with TextEdit in front, under menus control alone
+front app: TextEdit (pid 1410)
+witness of bar-safari-1 (823 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Safari (24)","File (28)","Edit (61)","View (108)","History (16)","Bookmarks (32)","Window (55)","Help (3)"],"items":0,"unknown":["History>Recently Closed"]}
+PASSIVE: bar-safari-1
+item File>New Tab: {"depth":0,"title":"New Tab","separator":false,"enabled":true,"ticked":false,"shortcut":{"character":"T","keyCode":null,"glyph":null,"modifiers":["COMMAND"]},"submenu":"NONE"}
+witness of press-safari-new-tab (98 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":["AXFocusedWindowChanged AXWindow Start Page"],"fronts":["TextEdit|TextEdit"]}
+press press-safari-new-tab: {"data":{"menusPressItem":{"outcome":"PRESSED"}}}
+Safari tab elements: 0 -> 2; front app afterwards: TextEdit
+PASSIVE: press-safari-new-tab
+ACTED: press-safari-new-tab
+
+== Press TextEdit File > New in the background, with Safari in front
+front app: Safari (pid 1132)
+witness of bar-textedit-1 (315 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["Safari|Safari"]}
+{"status":"READ","menus":["TextEdit (14)","File (31)","Edit (57)","Format (73)","View (9)","Window (47)","Help (2)"],"items":0,"unknown":[]}
+PASSIVE: bar-textedit-1
+item File>New: {"depth":0,"title":"New","separator":false,"enabled":true,"ticked":false,"shortcut":{"character":"N","keyCode":null,"glyph":null,"modifiers":["COMMAND"]},"submenu":"NONE"}
+witness of press-textedit-new (80 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":["AXFocusedWindowChanged AXWindow Untitled","AXWindowCreated AXWindow Untitled"],"fronts":["Safari|Safari"]}
+press press-textedit-new: {"data":{"menusPressItem":{"outcome":"PRESSED"}}}
+TextEdit standard windows: 1 -> 2; front app afterwards: Safari
+PASSIVE: press-textedit-new
+ACTED: press-textedit-new
+
+== Refuse a disabled item: Finder View > Show Path Bar or Hide Path Bar in the background
+front app: TextEdit (pid 1410)
+witness of bar-finder-1 (296 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+{"status":"READ","menus":["Finder (14)","File (43)","Edit (24)","View (45)","Go (28)","Window (48)","Help (2)"],"items":0,"unknown":[]}
+PASSIVE: bar-finder-1
+item View>Hide Path Bar: {"depth":0,"title":"Hide Path Bar","separator":false,"enabled":false,"ticked":false,"shortcut":{"character":"P","keyCode":null,"glyph":null,"modifiers":["COMMAND","OPTION"]},"submenu":"NONE"}
+witness of refuse-disabled (86 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["TextEdit|TextEdit"]}
+press refuse-disabled: {"data":{"menusPressItem":{"outcome":"DISABLED"}}}
+ShowPathbar: absent -> absent; front app afterwards: TextEdit
+PASSIVE: refuse-disabled
+
+== Press the same reference with Finder in front: the path bar item acts
+front app: Finder (pid 367)
+witness of press-finder-path-bar (75 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+press press-finder-path-bar: {"data":{"menusPressItem":{"outcome":"CHANGED"}}}
+the focus changed a title or a shortcut in the View menu, so the client reads again
+witness of bar-finder-2 (254 ms): {"trusted":true,"stoppedBy":"stop","menuWindows":[],"notifications":[],"fronts":["Finder|Finder"]}
+{"status":"READ","menus":["Finder (14)","File (43)","Edit (24)","View (45)","Go (28)","Window (50)","Help (2)"],"items":0,"unknown":[]}
+PASSIVE: bar-finder-2
+FAILED: no single item View>Hide Path Bar in bar-finder-2: 0 items titled Hide Path Bar at depth 0

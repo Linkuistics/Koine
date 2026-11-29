@@ -143,6 +143,19 @@ PY
             "__import__('re').sub(r'  \"input:control AND desktop:control\\. Switches to this Mission Control desktop[^\n]*\"\n  inputSwitchSpace[^\n]*\n', '', s, count=1)"
         control "a Space switch outcome removed" "s.replace('NO_SUCH_DESKTOP PROTECTED_FRONT_APP }', 'NO_SUCH_DESKTOP }', 1)"
     fi
+    if jq -e '[.providers[].provider] | index("menus")' "${profile}" >/dev/null; then
+        # Menus 1.0.0 adds target capture, the two reads and the two presses. The check holds the
+        # front target root, one read, each press and one press outcome on its own.
+        control "the menus front target root removed" \
+            "__import__('re').sub(r'  \"menus:read\\. The front app as a menus target[^\n]*\"\n  menusFrontTarget[^\n]*\n', '', s, count=1)"
+        control "the app menu bar root removed" \
+            "__import__('re').sub(r'  \"menus:read\\. Reads the app menu bar of this target[^\n]*\"\n  menusAppMenuBar[^\n]*\n', '', s, count=1)"
+        control "the press root removed" \
+            "__import__('re').sub(r'  \"menus:control\\. Presses one item that a read of the app menu bar listed[^\n]*\"\n  menusPressItem[^\n]*\n', '', s, count=1)"
+        control "the Apple menu press root removed" \
+            "__import__('re').sub(r'  \"menus:control AND desktop:control\\. Presses one item that a read of the Apple menu listed[^\n]*\"\n  menusPressAppleMenuItem[^\n]*\n', '', s, count=1)"
+        control "a press outcome removed" "s.replace('DISABLED APPLE_MENU_ITEM PROTECTED_TARGET }', 'DISABLED PROTECTED_TARGET }', 1)"
+    fi
     if jq -e '[.providers[].provider] | index("workspace")' "${profile}" >/dev/null; then
         # A workspace coordinate that is missing is a difference, never silently omitted.
         control "the workspace launch root removed" \
@@ -155,10 +168,11 @@ PY
             "__import__('re').sub(r'  \"\"\"Requires workspace:control AND desktop:control\\. Reveal one literal[^\n]*\"\"\"\n  workspaceRevealPath[^\n]*\n', '', s, count=1)"
         control "a workspace type's description changed" \
             "s.replace('Closed reason for not submitting this action.', 'Closed reason for not submitting this action!', 1)"
-        # Input's mutation fields sit between desktop's and workspace's from Koine 0.7.0. They stay
-        # where they are, and only the last desktop field and the workspace launch field change places.
+        # Input's mutation fields sit between desktop's and workspace's from Koine 0.7.0, and menus'
+        # follow them from Koine 0.8.0. They stay where they are, and only the last desktop field and
+        # the workspace launch field change places.
         control "the workspace launch field moved before desktop's" \
-            "__import__('re').sub(r'(  \"desktop:control\\. [^\n]*\n  desktop[A-Za-z]+\\([^\n]*\n)((?:  \"input:[^\n]*\n  input[A-Za-z]+\\([^\n]*\n)*)(  \"\"\"Requires workspace:control AND desktop:control\\. Launch or request[^\n]*\"\"\"\n  workspaceLaunchApplication[^\n]*\n)', r'\\3\\2\\1', s, count=1)"
+            "__import__('re').sub(r'(  \"desktop:control\\. [^\n]*\n  desktop[A-Za-z]+\\([^\n]*\n)((?:  \"(?:input|menus):[^\n]*\n  (?:input|menus)[A-Za-z]+\\([^\n]*\n)*)(  \"\"\"Requires workspace:control AND desktop:control\\. Launch or request[^\n]*\"\"\"\n  workspaceLaunchApplication[^\n]*\n)', r'\\3\\2\\1', s, count=1)"
         if jq -e '.providers[] | select(.provider == "workspace" and (.schemaVersion == "1.0.1" or .schemaVersion == "1.0.2"))' "${profile}" >/dev/null; then
             # The action-only repair is the three appended descriptions and nothing else, so the
             # contract is held to each of them separately: a served schema that kept the retained
@@ -207,9 +221,9 @@ PY
         echo "  ${what}: red, naming '${expected}'"
     }
     profile_control "a different release pinned" '.providers[0].version = "9.9.9"' 'is not served as expected'
-    # Koine 0.7.0 serves input, so the unserved provider is menus, which every host keeps reserved-only.
+    # Koine 0.8.0 serves menus, so the unserved provider is iterm, which every host keeps reserved-only.
     profile_control "a required provider that is not served" \
-        '.providers += [{"provider": "menus", "version": "1.0.0", "schemaVersion": "1.0.0", "state": "ACTIVE"}]' 'is missing'
+        '.providers += [{"provider": "iterm", "version": "1.0.0", "schemaVersion": "1.0.0", "state": "ACTIVE"}]' 'is missing'
     profile_control "a served row the profile does not expect" '.providers = []' 'unexpected row desktop'
     if jq -e '.providers[] | select(.provider == "desktop" and .schemaVersion == "1.0.2" and .origin == "BUNDLED")' "${profile}" >/dev/null; then
         # Desktop 1.0.1 serves a subset under the earlier numbers, so the pins say that pointer and media ran.

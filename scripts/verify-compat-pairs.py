@@ -26,6 +26,10 @@ held to the Koine 0.7.0 profile, and under the released Koine 0.6.0, whose seale
 That release refuses it before it loads: its headless host refuses the bundle inside its sealed root as unexpected,
 and its signed selection host refuses the approved per-user bundle as reserved-only.
 
+The menus pairs (docs/verification/app-menus-compatibility.md) put this tree's menus 1.0.0 under this tree's host,
+held to the Koine 0.8.0 profile, and under the released Koine 0.7.0, whose sealed catalogue keeps menus reserved-only.
+That release refuses it before it loads, in the same two ways as the input pairs.
+
 usage: verify-compat-pairs.py [debug|release]
 
 Writes <pairs>/results.json and prints a summary. Exits 1 if any check fails.
@@ -766,6 +770,218 @@ def input_refused_per_user():
         "reserved-only", [per_user])
 
 
+# --- The menus pairs -----------------------------------------------------------------------------------------
+#
+# This tree's menus 1.0.0 is Koine's first menus provider. The released Koine 0.7.0 seals a catalogue that keeps
+# menus reserved-only, so it cannot load a menus bundle from either root. Its headless host holds the bundled case
+# over the three bundles of the 0.7.0 application with their records, and this tree's menus bundle with none. Its
+# signed selection host holds the per-user case. The 0.7.0 tree defines that host with input reserved-only too, so
+# the per-user case checks that the menus entry of its sealed catalogue is the shipped one, and that input is the
+# only other difference. docs/verification/app-menus-compatibility.md records a run.
+
+RELEASED_070 = "released-0.7.0"
+MENUS_IMAGE = "libMenusProvider.dylib"
+MENUS_READ = '{ menusTarget(process: { pid: 999999, startedAt: "2001-01-01T00:00:00.000000Z" }) { ref } }'
+ENABLED_KEYS = ("bundle", "release", "schema", "signingIdentifier")
+
+
+def released_070_bundled():
+    """The sealed root of the released Koine 0.7.0: its Desktop 1.0.2 and Workspace 1.0.2 from
+    build-retained-workspace.sh and its Input 1.0.0 from build-compat-pairs.sh, each with its record."""
+    root = compose(os.path.join(PAIRS, RELEASED_070, "bundled"), os.path.join(PAIRS, RELEASED_070, "bundled"))
+    inputs = os.path.join(PAIRS, RELEASED_070, "InputProviders")
+    shutil.copytree(os.path.join(inputs, "Input.koineprovider"), os.path.join(root, "Input.koineprovider"), symlinks=True)
+    shutil.copy(os.path.join(inputs, "input.approval.json"), os.path.join(root, "input.approval.json"))
+    return root
+
+
+def released_070_selection_host():
+    return os.path.join(PAIRS, RELEASED_070, "selection-hosts", "production", "KoineSelectionHost.app", "Contents",
+                        "MacOS", "KoineSelectionHost")
+
+
+def released_070_sealed_catalogue():
+    return os.path.join(os.path.dirname(os.path.dirname(released_070_selection_host())), "Resources",
+                        "ProviderCatalogue.json")
+
+
+def newer_menus():
+    return os.path.join(products("newer"), "MenusProviders")
+
+
+def with_menus(root, approved):
+    """`root` with this tree's sealed menus bundle added, and its approval record only when `approved`."""
+    shutil.copytree(os.path.join(newer_menus(), "Menus.koineprovider"), os.path.join(root, "Menus.koineprovider"),
+                    symlinks=True)
+    if approved:
+        shutil.copy(os.path.join(newer_menus(), "menus.approval.json"), os.path.join(root, "menus.approval.json"))
+    return root
+
+
+def menus_pair(name, conformance, profile="core-desktop-input-menus-workspace-extension-host.json"):
+    """This tree's desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2, bundled as the Koine 0.8.0
+    application bundles them, in this tree's host. The served schema and the candidates are held to the 0.8.0
+    profile with the same two red controls as input_pair, the menus read answers, and the host mapped the menus
+    image from its staging."""
+    case = Case(name, "menus 1.0.0, this tree's, sealed as the application seals it", "newer")
+    bundled = with_menus(with_input(compose(newer_desktop(), newer_workspace()), approved=True), approved=True)
+    empty = tempfile.mkdtemp(prefix="koine-compat-empty-")
+    host = Host("newer", empty, bundled=bundled)
+    try:
+        _, candidates = host.post(CANDIDATES)
+        served = candidates["data"]["koineManagement"]["providers"]
+        case.check("desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2 are each ACTIVE, BUNDLED and SELECTED",
+                   rows_of(served) == sorted([
+                       ("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("input", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("menus", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)]), rows_of(served))
+        koine = host.data_of("{ koine { schemaDigest availableCapabilities } }")["koine"]
+        case.check("both menus capabilities are offered", {"menus:read", "menus:control"} <= set(
+            koine["availableCapabilities"]), koine["availableCapabilities"])
+        absent = host.post(MENUS_READ)
+        case.check("the menus read answers: an absent process is null without an error",
+                   absent[0] == 200 and absent[1].get("data") == {"menusTarget": None} and not absent[1].get("errors"),
+                   absent)
+        mapped = mapped_images(host, MENUS_IMAGE)
+        case.check("the host mapped exactly one menus image, from its staging, with the sealed bundle's bytes",
+                   len(mapped) == 1 and "/ProviderStaging/" in mapped[0]
+                   and digest(mapped[0]) == digest(os.path.join(newer_menus(), "Menus.koineprovider", MENUS_IMAGE)),
+                   [os.path.relpath(path, host.data) for path in mapped])
+        query = subprocess.run([conformance, "--print-query"], capture_output=True, text=True, check=True).stdout
+        status, introspection = host.post(query)
+        directory = tempfile.mkdtemp(prefix="koine-compat-conformance-")
+        capture = os.path.join(directory, "introspection.json")
+        with open(capture, "w") as file:
+            json.dump(introspection, file)
+        profile = os.path.join(PROFILES, profile)
+        with open(profile) as file:
+            pinned = json.load(file)
+        design = os.path.normpath(os.path.join(os.path.dirname(profile), pinned["design"]))
+        providers_path = os.path.join(directory, "providers.json")
+        with open(providers_path, "w") as file:
+            json.dump(candidates, file)
+        run = subprocess.run(
+            [conformance, "--introspection", capture, "--profile", profile, "--providers", providers_path,
+             "--served-digest", koine["schemaDigest"]], capture_output=True, text=True)
+        case.check("the served schema is the Koine 0.8.0 contract and the candidate run is the profile's pin: no "
+                   "difference from the design SDL, and the served digest is that text's",
+                   status == 200 and run.returncode == 0,
+                   {"exit": run.returncode, "output": (run.stdout + run.stderr)[-400:]})
+        with open(design) as file:
+            text = file.read()
+        mutated = os.path.join(directory, "mutated.graphql")
+        with open(mutated, "w") as file:
+            file.write(text.replace("The front app as a menus target.", "The front app as a menus subject.", 1))
+        red = subprocess.run(
+            [conformance, "--introspection", capture, "--design", mutated, "--served-digest", koine["schemaDigest"]],
+            capture_output=True, text=True)
+        case.check("control: the same check is red against a design text with one menus description changed",
+                   text != open(mutated).read() and red.returncode == 1, {"exit": red.returncode})
+        wrong = dict(pinned, design=design)
+        wrong["providers"] = [dict(p, version="9.9.9") if p["provider"] == "menus" else p for p in pinned["providers"]]
+        wrong_path = os.path.join(directory, "wrong-profile.json")
+        with open(wrong_path, "w") as file:
+            json.dump(wrong, file)
+        pin_red = subprocess.run(
+            [conformance, "--introspection", capture, "--profile", wrong_path, "--providers", providers_path,
+             "--served-digest", koine["schemaDigest"]], capture_output=True, text=True)
+        case.check("control: the same schema and digest are red against a profile that pins another menus release",
+                   pin_red.returncode == 1 and "is not served as expected" in pin_red.stdout,
+                   {"exit": pin_red.returncode, "output": pin_red.stdout[-300:]})
+        shutil.rmtree(directory, ignore_errors=True)
+    finally:
+        _, code = host.stop()
+        shutil.rmtree(empty, ignore_errors=True)
+        shutil.rmtree(bundled, ignore_errors=True)
+    case.check("the host stops cleanly", code == 0, code)
+    return case
+
+
+def menus_refused(name, plugin, host, expected_rows, reason, roots, input_served):
+    """A released Koine 0.7.0 host, already started over this tree's menus bundle. The candidate rows must be exactly
+    `expected_rows`, the menus row must carry `reason` and a diagnostic, no menus capability is offered, no menus
+    image is mapped, the menus read does not validate, and the bundled desktop 1.0.2 still answers a read. When
+    `input_served`, the bundled input 1.0.0 answers a read too. `roots` are removed afterwards."""
+    case = Case(name, plugin, RELEASED_070)
+    try:
+        _, candidates = host.post(CANDIDATES)
+        served = candidates["data"]["koineManagement"]["providers"]
+        case.check("the candidate rows are exactly the pinned ones", rows_of(served) == sorted(expected_rows),
+                   {"served": rows_of(served), "pinned": sorted(expected_rows)})
+        refused = [p for p in served if p["provider"] == "menus"]
+        case.check(f"the menus row is refused as {reason}, with a diagnostic",
+                   len(refused) == 1 and refused[0]["reason"] == reason and bool(refused[0]["diagnostic"]), refused)
+        koine = host.data_of("{ koine { availableCapabilities } }")["koine"]
+        case.check("no menus capability is offered",
+                   not any(c.startswith("menus:") for c in koine["availableCapabilities"]),
+                   koine["availableCapabilities"])
+        mapped = mapped_images(host, MENUS_IMAGE)
+        case.check("the menus image is never mapped: the bundle is refused before it loads", mapped == [], mapped)
+        status, reply = host.post(MENUS_READ)
+        case.check("the menus read is not in the schema: menusTarget does not validate", status == 400, [status, reply])
+        absent = host.post(DESKTOP_READ)
+        case.check("the bundled desktop 1.0.2 still serves: an absent process is null without an error",
+                   absent[0] == 200 and absent[1].get("data") == {"desktopApplication": None}
+                   and not absent[1].get("errors"), absent)
+        if input_served:
+            absent = host.post(INPUT_READ)
+            case.check("the bundled input 1.0.0 still serves: an absent process is null without an error",
+                       absent[0] == 200 and absent[1].get("data") == {"inputTarget": None}
+                       and not absent[1].get("errors"), absent)
+    finally:
+        _, code = host.stop()
+        for root in roots:
+            shutil.rmtree(root, ignore_errors=True)
+    case.check("the host stops cleanly", code == 0, code)
+    return case
+
+
+def menus_refused_bundled():
+    """The released 0.7.0 headless host over the three bundles of the 0.7.0 application with their records and this
+    tree's menus bundle with none, so its catalogue designates desktop, input and workspace, as the 0.7.0
+    application's does."""
+    bundled = with_menus(released_070_bundled(), approved=False)
+    empty = tempfile.mkdtemp(prefix="koine-compat-empty-")
+    host = Host(RELEASED_070, empty, bundled=bundled)
+    return menus_refused(
+        "this tree's menus 1.0.0 in the sealed root, released Koine 0.7.0 host: refused before it loads",
+        "menus 1.0.0, this tree's, sealed as the application seals it", host,
+        [("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
+         ("input", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+         ("menus", "1.0.0", "1.0.0", "REJECTED", "BUNDLED", "NOT_SELECTED", "unexpected-bundled-candidate"),
+         ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)],
+        "unexpected-bundled-candidate", [bundled, empty], input_served=True)
+
+
+def menus_refused_per_user():
+    """The released 0.7.0 signed selection host, with its sealed catalogue and bundles, and this tree's approved menus
+    bundle in the per-user root. Its catalogue is first compared with the shipped 0.7.0 catalogue."""
+    with open(os.path.join(PAIRS, RELEASED_070, "src", "App", "ProviderCatalogue.json")) as file:
+        shipped = {i["providerId"]: i for i in json.load(file)["identities"]}
+    with open(released_070_sealed_catalogue()) as file:
+        sealed = {i["providerId"]: i for i in json.load(file)["identities"]}
+    expected = {k: ({key: v for key, v in i.items() if key not in ENABLED_KEYS} if k == "input" else i)
+                for k, i in shipped.items()}
+    per_user = with_menus(tempfile.mkdtemp(prefix="koine-compat-peruser-"), approved=True)
+    host = Host(RELEASED_070, per_user, executable=released_070_selection_host())
+    case = menus_refused(
+        "the approved per-user menus 1.0.0, released Koine 0.7.0 signed selection host with its sealed catalogue: "
+        "refused before it loads as reserved-only",
+        "menus 1.0.0, this tree's, approved per user", host,
+        [("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
+         ("menus", "1.0.0", "1.0.0", "REJECTED", "PER_USER", "NOT_SELECTED", "reserved-only"),
+         ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)],
+        "reserved-only", [per_user], input_served=False)
+    case.check("the sealed catalogue's menus entry is the shipped 0.7.0 entry, reserved-only",
+               sealed.get("menus") == shipped.get("menus") == {"providerId": "menus", "graphQLPrefix": "Menus"},
+               {"sealed": sealed.get("menus"), "shipped": shipped.get("menus")})
+    case.check("the sealed catalogue is the shipped 0.7.0 catalogue with input reserved-only, and nothing else differs",
+               sealed == expected and shipped["input"].get("bundle") == "Input.koineprovider",
+               {"sealed": sealed, "expected": expected})
+    return case
+
+
 RETAINED = "workspace-1.0.0"
 RELEASED = "workspace-1.0.1"
 PROFILES = os.path.join(REPOSITORY, "docs", "design", "profiles")
@@ -1136,6 +1352,18 @@ def main():
     subjects["released 0.6.0 selection host"] = released_060_selection_host()
     subjects["released 0.6.0 sealed catalogue"] = os.path.join(
         os.path.dirname(os.path.dirname(released_060_selection_host())), "Resources", "ProviderCatalogue.json")
+    subjects["newer menus provider"] = os.path.join(newer_menus(), "Menus.koineprovider", MENUS_IMAGE)
+    subjects["newer menus provider manifest"] = os.path.join(newer_menus(), "Menus.koineprovider", "manifest.json")
+    subjects["released 0.7.0 host"] = host_binary(RELEASED_070)
+    subjects["released 0.7.0 framework"] = framework_image(RELEASED_070)
+    subjects["released 0.7.0 selection host"] = released_070_selection_host()
+    subjects["released 0.7.0 sealed catalogue"] = released_070_sealed_catalogue()
+    subjects["released 0.7.0 desktop provider"] = os.path.join(
+        PAIRS, RELEASED_070, "bundled", "Desktop.koineprovider", "libDesktopProvider.dylib")
+    subjects["released 0.7.0 input provider"] = os.path.join(
+        PAIRS, RELEASED_070, "InputProviders", "Input.koineprovider", INPUT_IMAGE)
+    subjects["released 0.7.0 workspace provider"] = os.path.join(
+        PAIRS, RELEASED_070, "bundled", "Workspace.koineprovider", "libWorkspaceProvider.dylib")
     subjects["released 0.6.0 desktop provider"] = os.path.join(
         released_060_bundled(), "Desktop.koineprovider", "libDesktopProvider.dylib")
     subjects["released 0.6.0 workspace provider"] = os.path.join(
@@ -1244,6 +1472,14 @@ def main():
         input_pair("this tree's input 1.0.0 bundled, newer host: the new bundle loads in the new host", conformance),
         input_refused_bundled(),
         input_refused_per_user(),
+    ]
+
+    # --- The menus pairs: this tree's menus 1.0.0 loads in this tree's host, and the released Koine 0.7.0 refuses
+    # it before it loads, in its sealed root and as an approved per-user update ---
+    cases += [
+        menus_pair("this tree's menus 1.0.0 bundled, newer host: the new bundle loads in the new host", conformance),
+        menus_refused_bundled(),
+        menus_refused_per_user(),
     ]
 
     # --- The workspace pairs: independently built old and new providers under each revision's host ---

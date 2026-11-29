@@ -283,8 +283,9 @@ create_grant "vm-input-reader" "${CREDENTIAL_FILE}" koine:manage input:read
 step "The served input disclosures state the reach of app input"
 input_client "${CREDENTIAL_FILE}" disclosures
 no_errors "capabilityDisclosures"
-expect '.response.data.koineManagement.capabilityDisclosures | map(.capability) | sort == ["desktop:control","desktop:read","input:control","input:read","workspace:control","workspace:read"]' \
-    "the served disclosures are not the two desktop, two input and two workspace ones"
+# Koine 0.8.0 serves the two menus disclosures too (task app:vm-verify-app-menus).
+expect '.response.data.koineManagement.capabilityDisclosures | map(.capability) | sort == ["desktop:control","desktop:read","input:control","input:read","menus:control","menus:read","workspace:control","workspace:read"]' \
+    "the served disclosures are not the two of each of desktop, input, menus and workspace"
 DISCLOSURES="${ANSWER}"
 
 step "The create-grant view: a new grant shows both input disclosures"
