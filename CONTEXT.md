@@ -210,6 +210,11 @@ _Avoid_: player, front app, Now Playing target
 Koine reads it as `NSWorkspace` reports it.
 _Avoid_: frontmost app, active app, focused app
 
+**Session keyboard state**: The modifier state that macOS keeps for the whole
+login session. Real key events carry it, and any app can read it. A **hold**
+does not change it.
+_Avoid_: global modifier state, keyboard state (alone)
+
 **Input target**: One **process incarnation** that a **client** captured under
 `input:read`, named by an input **resource reference**. It is always an app.
 Koine sends a **chord** to it whether or not it is the **front app**. An input
@@ -220,6 +225,11 @@ _Avoid_: target app, focus target
 keystroke. The modifier keys go down before the key, and they go up after it in
 the reverse order.
 _Avoid_: shortcut (alone), hotkey, key combination
+
+**Hold**: One or more modifier keys that Koine keeps down in one **input
+target** across several client calls. It lasts until the client ends it, or
+until Koine ends it as a cancel.
+_Avoid_: latch, sticky keys, held chord
 
 **Protected target**: The Koine process, the one app that input refuses.
 Input sends it no **chord**, and a **Space switch** refuses while it is the

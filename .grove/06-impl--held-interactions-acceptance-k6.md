@@ -1,0 +1,42 @@
+# held-interactions-acceptance-k6
+
+## Goal
+
+Accept held interactions on the signed bundle with the N check, one happy-path
+VM run and the scheduled test on Antony's Mac.
+
+## Context
+
+- The precedent is the acceptance of app input. See
+  `docs/verification/app-input-compatibility.md`,
+  `docs/verification/app-input-vm.md`, `docs/verification/app-input-host.md`,
+  `task app:vm-verify-app-input` and `task app:host-check-app-input`.
+- `task compat:released-0.7.0` shows how the pairs build a released host from
+  its tag.
+- The root brief holds the agreed V and H cases under its test seams. The
+  verification record of `hold-probe-k2` shows how Zed and Dia behave.
+
+## Done when
+
+- The compatibility pairs pass. The new host loads the signed input bundle,
+  and the released 0.8.0 host refuses it before load.
+- A new Taskfile task runs the V cases with independent witnesses, and one run
+  passes.
+- Antony approved the procedure and the actions of the host test, and he set
+  its time. The test ran at that time, and it passed.
+- A verification record holds the procedure, the evidence and what the runs
+  do not claim.
+- The trace rows link the evidence.
+- The leaf lists each case that acceptance defers, for the release leaf to
+  file.
+
+## Notes
+
+<!-- tc: depart synonym-rotation because "Confirm" names the operation that ends a hold, and "check" names a test run -->
+- The host test does one walk with Confirm and one with Cancel in Dia. It
+  leaves Antony's installed Koine, its grants and his apps as it found them,
+  as the host check of Koine 0.7.0 did.
+- Until Antony sets the time, the leaf stays live. Ask him, and finish the
+  turn while you wait.
+- Run each VM witness and its action in one guest script with a guard
+  directory, under `/bin/bash` 3.2.
