@@ -274,80 +274,99 @@ scope must keep that state associated with the right target even when labels
 are equal. Presentation and ordering remain client responsibilities; unknown
 state must be distinguishable from a known false value.
 
+<!-- tc: on -->
+
 ## Application-menu requirements
 
 ### Requirement: discover the application's menu system
 
-Koine SHALL provide access to the selected application's menu bar and context
-menus, including nested and dynamically populated submenus. This is a general
-menu facility, not a catalogue of the currently configured shortcut actions.
-Application-owned status-item menus in the macOS menu bar and Dock menus are
-deferred and receive no design or acceptance work in this increment.
+Koine SHALL give access to the menu bar and the context menus of the selected
+application. That access includes nested submenus, and submenus that the
+application fills while it runs. This is a general menu facility, not a
+catalogue of the shortcut actions that the configuration holds now.
+
+This increment defers two kinds of menu, and it gives them no design or
+acceptance work. They are the status-item menus that applications own in the
+macOS menu bar, and Dock menus.
 
 #### Scenario: menu hierarchy and state
 
-When a client inspects an available menu, it receives its hierarchy and order,
-labels and separators, enabled/disabled and checked state, keyboard shortcuts,
-and whether a submenu still needs opening. Unavailable metadata is distinguished
-from actual state; it is not fabricated. Menu-item icons are not required.
-Disabled items remain inspectable and cannot be invoked as enabled actions.
+When a client inspects an available menu, it receives the hierarchy and the
+order of the menu. It also receives the labels and the separators, the enabled
+and ticked states, the keyboard shortcuts, and whether a submenu still needs
+opening. Metadata that is not available stays distinct from actual state, and
+Koine does not invent it. Menu-item icons are not required. A client can
+inspect a disabled item, and Koine cannot invoke it as an enabled action.
 
 #### Scenario: context target
 
-A client can select a context-menu target either by a specified screen point or
-by the keyboard-focused UI element. Subsequent discovery and selection remain
-associated with that target. A later pointer movement or foreground change
-does not silently choose a different target.
+A client can select a context-menu target by a screen point that it names, or
+by the UI element that has keyboard focus. Later discovery and selection stay
+associated with that target. A later pointer movement or a change of the front
+app does not silently choose another target.
 
 ### Requirement: explicit opening and cleanup
 
-Koine SHALL allow a client to explicitly open a context menu or submenu when
-opening is needed to discover its contents. Passive inspection SHALL NOT
-unexpectedly open menus or change the desktop.
+Koine SHALL let a client open a context menu or a submenu explicitly, when the
+client must open it to discover its contents. Passive inspection SHALL NOT
+open a menu or change the desktop unexpectedly.
 
 #### Scenario: lazy population
 
-A submenu whose contents are not yet available is reported as needing opening,
-not as an empty completed list. An explicit opening operation may display it;
-the client can then inspect its current contents and finish or cancel browsing.
-An inaccessible or unsupported menu is reported as such rather than silently
-presented as complete. This reporting rule is not permission to omit required
-working menu access from acceptance.
+Koine reports a submenu whose contents are not yet available as needing
+opening, not as an empty complete list. An explicit opening operation can put
+the submenu on screen. The client can then inspect its current contents, and finish or
+cancel the browse.
+
+Koine reports a menu that it cannot access, or does not support, as such. It
+does not silently present that menu as complete. This reporting rule does not
+let acceptance omit required working menu access.
 
 #### Scenario: the target loses foreground
 
-If the target process stops being the active application, an interaction with
-an explicitly opened context menu or menu-bar submenu stops and cleans up under
-the interruption policy below. This observable trigger does not depend on who
-caused the activation change. Explicitly declared client presentation is the
-exception; design must define its declaration and recognition without treating
-a client display label as an authenticated executable identity. It must not
-silently choose a new target. Koine does not bring the original application
-back or continue the interaction in the newly active one.
+The target process can stop being the active application. Then an interaction
+with an explicitly opened context menu or menu-bar submenu stops, and it cleans
+up under the interruption policy below. Koine observes this trigger, and the
+trigger does not depend on who changed the active application.
 
+Explicitly declared client presentation is the exception. The design must
+define how a client declares it and how Koine recognises it. That design must
+not treat a display label of a client as an authenticated executable identity.
+The interaction must not silently choose a new target. Koine does not bring
+the original application back, and it does not continue the interaction in
+the application that is now active.
+
+<!-- tc: depart synonym-rotation because "validate" is the agreed term of this requirement, and "confirm" in the inventory names the Dia outcome that a user chooses -->
 ### Requirement: validate the selected item before invoking it
 
-Koine SHALL invoke the selected, currently valid menu item or report that the
-selection is unavailable. It SHALL NOT substitute a different item by matching
-the old title, ordinal or menu path. A selection that cannot be validated
-requires a fresh list and a new selection.
+<!-- tc: depart synonym-rotation because "validate" is the term of this requirement's heading, and "confirm" in the inventory names the Dia outcome that a user chooses -->
+Koine SHALL invoke the selected menu item while that item is valid, or report
+that the selection is unavailable. It SHALL NOT invoke a different item that
+matches the old title, ordinal or menu path. A selection that Koine cannot
+validate requires a fresh list and a new selection.
 
 #### Scenario: a recent-document item is replaced
 
-If a different document replaces an Open Recent entry after listing, invocation
-of the old selection is rejected. The replacement is not opened on its behalf.
-An unrelated sibling change need not invalidate an unchanged selection that
-can still be validated. Conservative invalidation is also permitted: it must
-report the selection unavailable and require a fresh list and selection. This
-accepts the extra interaction rather than requiring stable selection across
-every menu refresh. Duplicate titles are not sufficient identity.
+<!-- tc: depart synonym-rotation because "validate" is the term of this requirement's heading, and "confirm" in the inventory names the Dia outcome that a user chooses -->
+A different document can replace an Open Recent entry after the listing. Then
+Koine refuses to invoke the old selection, and it does not open the
+replacement on its behalf. An unrelated change to a sibling need not
+invalidate an unchanged selection that Koine can still validate.
+
+Conservative invalidation is also permitted. It must report the selection
+unavailable and require a fresh list and selection. So the requirement accepts
+the extra interaction, and it does not require a stable selection across every
+refresh of a menu. Duplicate titles are not enough to establish identity.
 
 #### Scenario: disabled, removed or inaccessible selection
 
-An item that has become disabled or disappeared is not invoked as though the
-old snapshot still applied. Loss of native consent and loss of client authority
-retain their permission classifications. The existing contract's unknown
-mutation-outcome and no-automatic-replay rules continue to apply.
+Koine does not invoke an item that is now disabled or no longer in its menu as
+though the old snapshot still applied. A loss of native consent and a loss of
+client authority keep their permission classifications. The rules of the
+existing contract for an unknown mutation outcome and against automatic replay
+still apply.
+
+<!-- tc: pending because this document has over a hundred findings; a section converts when an edit touches it -->
 
 ## Interaction requirements
 
