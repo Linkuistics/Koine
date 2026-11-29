@@ -364,6 +364,26 @@ import Testing
         )
     }
 
+    /// The menus bundle's SDL with the coordinates its descriptor registers: target capture and the two reads, every
+    /// field under menus:read. The press operations are not served yet.
+    static func menusStub() throws -> Stub {
+        let nested: [(String, [String])] = [
+            ("MenusTarget", ["ref", "name", "bundleIdentifier", "protection"]),
+            ("MenusAppMenuBar", ["status", "menus"]),
+            ("MenusAppleMenu", ["status", "items"]),
+            ("MenusMenu", ["title", "enabled", "items"]),
+            ("MenusItem", ["ref", "depth", "title", "separator", "enabled", "ticked", "shortcut", "submenu"]),
+            ("MenusShortcut", ["character", "keyCode", "glyph", "modifiers"]),
+        ]
+        let roots = ["menusFrontTarget", "menusTarget", "menusAppMenuBar", "menusAppleMenu"]
+        return Stub(
+            id: "menus", prefix: "Menus", sdl: try repositoryFile("Providers/MenusProvider/schema.graphql"),
+            fields: roots.map { ("Query.\($0)", .read) }
+                + nested.flatMap { type, names in names.map { ("\(type).\($0)", .read) } },
+            origin: .bundled, requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature]
+        )
+    }
+
     /// The workspace bundle's real descriptor and the SDL it ships, with a
     /// provider that is never asked anything: only the schema is composed here.
     private static func workspaceProvider() throws -> ActiveProvider {
@@ -569,6 +589,44 @@ import Testing
                 "InputProcessIdentity", "InputTarget", "InputTargetProtection", "InputKey", "InputModifier",
                 "InputKeystrokeReceipt", "InputKeystrokeOutcome", "Mutation.inputSwitchSpace",
                 "InputSpaceSwitchReceipt", "InputSpaceSwitchOutcome",
+            ],
+            Comment(rawValue: found.map(\.report).joined(separator: "\n")))
+        #expect(found.allSatisfy { $0.aspect == .presence })
+        #expect(try CanonicalSchemaText.digest(ofSDL: shipped) != digest)
+    }
+
+    // MARK: core + desktop + input + menus + workspace
+
+    /// What the signed Koine 0.8.0 serves while the menus provider serves target capture and the two reads: the
+    /// bundles' own SDL, composed with the core through the engine, is the composed design file, declared order
+    /// included. Menus composes between input and workspace, because shipped identities compose in identifier order.
+    @Test func theServedCoreDesktopInputMenusWorkspaceSchemaIsItsDesignContract() async throws {
+        let design = try Self.repositoryFile("docs/design/desktop-input-menus-workspace-schema-extension-host.graphql")
+        let (canonical, digest) = try await composed(
+            [Self.desktopStub().active, Self.inputStub().active, Self.menusStub().active, Self.workspaceProvider()])
+        let found = SchemaComparison(
+            served: try parse(source: canonical),
+            design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: design))
+        ).differences()
+        #expect(found.isEmpty, Comment(rawValue: found.map(\.report).joined(separator: "\n")))
+        #expect(try CanonicalSchemaText.digest(ofSDL: design) == digest)
+    }
+
+    /// Against the Koine 0.7.0 composition, the served schema adds exactly the capture and read coordinates of menus.
+    @Test func menusAddsExactlyItsReadCoordinatesToThe070Composition() async throws {
+        let shipped = try Self.repositoryFile("docs/design/desktop-input-workspace-schema-extension-host.graphql")
+        let (canonical, digest) = try await composed(
+            [Self.desktopStub().active, Self.inputStub().active, Self.menusStub().active, Self.workspaceProvider()])
+        let found = SchemaComparison(
+            served: try parse(source: canonical),
+            design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: shipped))
+        ).differences()
+        #expect(
+            Set(found.map(\.coordinate)) == [
+                "Query.menusFrontTarget", "Query.menusTarget", "Query.menusAppMenuBar", "Query.menusAppleMenu",
+                "MenusProcessStart", "MenusProcessIdentity", "MenusTarget", "MenusTargetProtection",
+                "MenusAppMenuBar", "MenusAppMenuBarStatus", "MenusAppleMenu", "MenusAppleMenuStatus", "MenusMenu",
+                "MenusItem", "MenusSubmenu", "MenusShortcut", "MenusModifier",
             ],
             Comment(rawValue: found.map(\.report).joined(separator: "\n")))
         #expect(found.allSatisfy { $0.aspect == .presence })

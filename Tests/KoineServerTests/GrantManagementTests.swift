@@ -46,7 +46,7 @@ import Testing
     static let disclosures =
         "{ koineManagement { capabilityDisclosures { capability disclosure } } }"
 
-    @Test func aManagerReadsTheDesktopInputAndWorkspaceDisclosures() async throws {
+    @Test func aManagerReadsTheDesktopInputMenusAndWorkspaceDisclosures() async throws {
         let (harness, manager, _) = try await managed()
         let reply = try await harness.post(Self.disclosures, authorization: "Bearer \(manager)")
         #expect(reply.errors.isEmpty)
@@ -54,7 +54,8 @@ import Testing
         let entries = try #require(management["capabilityDisclosures"] as? [[String: String]])
         #expect(
             entries.map { $0["capability"] } == [
-                "desktop:control", "desktop:read", "input:control", "input:read", "workspace:control", "workspace:read",
+                "desktop:control", "desktop:read", "input:control", "input:read", "menus:control", "menus:read",
+                "workspace:control", "workspace:read",
             ])
         // Window layout and then pointer and media widen both desktop capabilities, and an earlier grant gets the
         // wider reach.
@@ -69,6 +70,11 @@ import Testing
         #expect(desktopControl.contains("It never clicks, and it never types into an app."))
         #expect(desktopControl.contains("turns off the enhanced accessibility setting"))
         #expect(desktopControl.contains("A grant from an earlier Koine version that holds desktop:control gets this reach too."))
+        // The app menu bar adds the press of the Apple menu, which needs menus:control in the same grant.
+        #expect(desktopControl.hasSuffix(
+            "With menus:control in the same grant, it presses the items of the Apple menu, such as About This Mac, "
+                + "Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart, Shut Down and Log Out each have an "
+                + "item that acts at once, without asking."))
         let desktopRead = try #require(entries.first { $0["capability"] == "desktop:read" }?["disclosure"])
         #expect(desktopRead.contains("Lists the windows of every application with a Dock icon on the current Space."))
         #expect(desktopRead == CapabilityDisclosures.desktopRead)

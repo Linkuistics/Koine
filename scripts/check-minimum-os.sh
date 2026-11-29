@@ -55,7 +55,7 @@ FRAMEWORK_FLOOR="$(plist_string LSMinimumSystemVersion ProviderAPI/Info.plist)"
 
 # Each bundled provider's manifest is derived, not restated: what is checked is
 # that it is still the placeholder its build.sh substitutes.
-for PROVIDER in DesktopProvider InputProvider WorkspaceProvider; do
+for PROVIDER in DesktopProvider InputProvider MenusProvider WorkspaceProvider; do
     grep -q '"minimumOS": "@MINIMUM_OS@"' "Providers/${PROVIDER}/manifest.json" ||
         disagrees "Providers/${PROVIDER}/manifest.json" \
             "$(sed -n 's/.*"minimumOS": "\(.*\)".*/\1/p' "Providers/${PROVIDER}/manifest.json")" "@MINIMUM_OS@"
@@ -81,11 +81,12 @@ if [ -d "${APP_BUNDLE}" ]; then
         "Contents/Frameworks/${PROVIDER_FRAMEWORK_NAME}.framework/Versions/A/${PROVIDER_FRAMEWORK_NAME}" \
         "Contents/PlugIns/Desktop.koineprovider/libDesktopProvider.dylib" \
         "Contents/PlugIns/Input.koineprovider/libInputProvider.dylib" \
+        "Contents/PlugIns/Menus.koineprovider/libMenusProvider.dylib" \
         "Contents/PlugIns/Workspace.koineprovider/libWorkspaceProvider.dylib"; do
         MINOS="$(otool -l "${APP_BUNDLE}/${image}" | awk '/^ *minos /{print $2; exit}')"
         [ "${MINOS}" = "${MINIMUM_OS}" ] || disagrees "${image}" "minos ${MINOS}" "minos ${MINIMUM_OS}"
     done
-    for NAME in Desktop Input Workspace; do
+    for NAME in Desktop Input Menus Workspace; do
         PROVIDER_FLOOR="$(sed -n 's/.*"minimumOS": "\(.*\)".*/\1/p' "${APP_BUNDLE}/Contents/PlugIns/${NAME}.koineprovider/manifest.json")"
         [ "${PROVIDER_FLOOR}" = "${MINIMUM_OS}" ] ||
             disagrees "the bundled ${NAME} provider's manifest" "${PROVIDER_FLOOR}" "${MINIMUM_OS}"

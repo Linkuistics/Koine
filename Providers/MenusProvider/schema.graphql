@@ -1,0 +1,108 @@
+# Menus 1.0.0 contribution as served by this tree: target capture, the read of the app menu bar and the read of the
+# Apple menu, verbatim from docs/design/menus-schema.graphql (the definitions after its header comment). The press
+# operations and their receipts are not served yet. The design file is the contract, and this file is not reworded.
+
+"UTC instant with exactly six fractional second digits, captured from the process start time."
+scalar MenusProcessStart
+
+"A process incarnation that a client captured: the process identifier and the start instant that the kernel records for the process."
+input MenusProcessIdentity {
+  pid: Int!
+  startedAt: MenusProcessStart!
+}
+
+extend type Query {
+  "menus:read. The front app as a menus target. The front app is the app that macOS reports as active. Null when macOS reports no front app."
+  menusFrontTarget: MenusTarget
+  "menus:read. This process incarnation as a menus target. An absent process, a live process identifier with another start instant, or a process that macOS does not report as an app is ordinary null."
+  menusTarget(process: MenusProcessIdentity!): MenusTarget
+  "menus:read. Reads the app menu bar of this target: its menus in order, without the Apple menu, with every item of each menu and of its submenus. The app can be in front or in the background. Koine never opens a menu, brings the app to the front or sends a key. A submenu that Accessibility lists with no items is UNKNOWN, never empty. Item titles can name open windows, recent documents and visited web pages. A read that does not finish within 4 s fails, and the client reads again. A stale or wrong-kind reference raises unavailable."
+  menusAppMenuBar(target: Reference!): MenusAppMenuBar
+  "menus:read. Reads the Apple menu through the menu bar of this target, in front or in the background. The Apple menu acts on the whole Mac, and its Recent Items submenu can name recent apps and documents. Koine never opens a menu, brings the app to the front or sends a key. A read that does not finish within 4 s fails, and the client reads again. A stale or wrong-kind reference raises unavailable."
+  menusAppleMenu(target: Reference!): MenusAppleMenu
+}
+
+"All fields require menus:read. An app process as a menus target."
+type MenusTarget {
+  "Names this process incarnation for a read. Pass it unchanged. Null exactly when protection is PROTECTED, because Koine reads and presses no menu of itself."
+  ref: Reference
+  "The name of the app."
+  name: String!
+  "The bundle identifier of the app. Null when the app has none."
+  bundleIdentifier: String
+  "Whether Koine reads the menus of this target and presses their items."
+  protection: MenusTargetProtection!
+}
+
+"ADDRESSABLE: Koine reads the menus of this target and presses their items, in front or in the background. PROTECTED: the target is Koine itself, and Koine reads and presses none of its menus."
+enum MenusTargetProtection { ADDRESSABLE PROTECTED }
+
+"All fields require menus:read. One read of the app menu bar of a target. It is a snapshot, and Koine refreshes nothing."
+type MenusAppMenuBar {
+  "What the read found."
+  status: MenusAppMenuBarStatus!
+  "The menus of the app in menu bar order, without the Apple menu. Null unless status is READ. An empty list means that the menu bar holds the Apple menu alone."
+  menus: [MenusMenu!]
+}
+
+"READ: Koine read the menu bar. NO_MENU_BAR: the app gives Accessibility no menu bar. MISPLACED_APPLE_MENU: a menu after the first holds an item with the identifier of About This Mac, so Koine lists none of the menus. PROTECTED_TARGET: the target is Koine itself, so Koine read nothing."
+enum MenusAppMenuBarStatus { READ NO_MENU_BAR MISPLACED_APPLE_MENU PROTECTED_TARGET }
+
+"All fields require menus:read. One read of the Apple menu through the menu bar of a target. It is a snapshot, and Koine refreshes nothing."
+type MenusAppleMenu {
+  "What the read found."
+  status: MenusAppleMenuStatus!
+  "Every item of the Apple menu and of its submenus, in the same order as the items of a MenusMenu. Null unless status is READ."
+  items: [MenusItem!]
+}
+
+"READ: Koine read the Apple menu. NO_MENU_BAR: the app gives Accessibility no menu bar. NO_APPLE_MENU: the first menu of the menu bar holds no item with the identifier of About This Mac, so Koine does not treat it as the Apple menu. PROTECTED_TARGET: the target is Koine itself, so Koine read nothing."
+enum MenusAppleMenuStatus { READ NO_MENU_BAR NO_APPLE_MENU PROTECTED_TARGET }
+
+"All fields require menus:read. One menu of the app menu bar, such as File or Edit."
+type MenusMenu {
+  "The title of the menu in the menu bar."
+  title: String!
+  "Whether the app enables the menu in the menu bar."
+  enabled: Boolean!
+  "Every item of the menu and of its submenus. Each item comes before the items of its submenu, and depth says where it belongs."
+  items: [MenusItem!]!
+}
+
+"All fields require menus:read. One item of a menu, as one read found it."
+type MenusItem {
+  "Names this item for a press. Pass it unchanged. Null for a separator."
+  ref: Reference
+  "0 for an item of the menu itself, 1 for an item of its submenu, and so on. An item belongs to the nearest earlier item whose depth is one less."
+  depth: Int!
+  "The title that the item gives Accessibility. Empty when it gives none."
+  title: String!
+  "Whether the item is a separator. Accessibility marks no separator. So Koine reports a separator for an item that has no title, is disabled, and has no shortcut and no submenu."
+  separator: Boolean!
+  "Whether the app enables the item now. An app in the background disables many items that act on a window or a document."
+  enabled: Boolean!
+  "Whether the item shows a mark, such as a tick, before its title."
+  ticked: Boolean!
+  "The keyboard shortcut that the menu shows for the item. Null when the item gives no key."
+  shortcut: MenusShortcut
+  "Whether the item has a submenu, and whether Koine knows the items of that submenu."
+  submenu: MenusSubmenu!
+}
+
+"NONE: the item has no submenu. LISTED: the items of its submenu follow the item, with a depth one greater, or more for their own submenus. UNKNOWN: Accessibility lists the submenu with no items. The submenu can be empty, or the app can fill it only when it opens, and Koine cannot tell which. Koine opens no submenu."
+enum MenusSubmenu { NONE LISTED UNKNOWN }
+
+"All fields require menus:read. The keyboard shortcut of a menu item, as the app gives it to Accessibility. The app gives the key as a character, as a key code, or as a glyph with both."
+type MenusShortcut {
+  "The key as a character, such as N. Null when the app gives none."
+  character: String
+  "The virtual key code of the key, such as 123 for the left arrow. Null when the app gives none."
+  keyCode: Int
+  "The number of the glyph that the menu shows for the key, from the glyph table of the macOS Accessibility header. Null when the app gives none."
+  glyph: Int
+  "The modifier keys of the shortcut. Null when the app gives a modifier that Koine does not know."
+  modifiers: [MenusModifier!]
+}
+
+"A modifier key of a menu shortcut. FUNCTION is the Globe key, also named fn, which shortcuts such as Enter Full Screen use."
+enum MenusModifier { COMMAND SHIFT OPTION CONTROL FUNCTION }

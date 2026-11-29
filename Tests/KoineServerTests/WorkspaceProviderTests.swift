@@ -67,8 +67,8 @@ import Testing
             #expect(row["version"] as? String == "1.0.2" && row["schemaVersion"] as? String == "1.0.2", "\(identity)")
             #expect(row["reason"] is NSNull, "a healthy shipped row carries no reason")
         }
-        // Input 1.0.0 loads beside them, and InputProviderTests holds its row.
-        #expect(rows.count == 3, "no reserved-only or missing row: \(rows)")
+        // Input 1.0.0 and menus 1.0.0 load beside them, and InputProviderTests and MenusProviderTests hold their rows.
+        #expect(rows.count == 4, "no reserved-only or missing row: \(rows)")
         await harness.stop()
     }
 

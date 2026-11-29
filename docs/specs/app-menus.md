@@ -1,7 +1,9 @@
 # App menus
 
-**This design delivers the app menu bar in Koine 0.8.0. Its implementation is
-pending.** The menus provider is release 1.0.0 with schema 1.0.0, the first
+**This design delivers the app menu bar in Koine 0.8.0. This tree serves
+target capture and both reads. The two presses are pending.**
+
+The menus provider is release 1.0.0 with schema 1.0.0, the first
 menus provider. It captures a target app, and it reads the app menu bar and
 the Apple menu of that app, in front or in the background. It also presses one
 item that a read listed. The design is in the
@@ -215,7 +217,9 @@ Full Screen and the tiling items of the Window menu. Koine reports it as
 | 4 | 16 | `FUNCTION` |
 
 A mask with any other bit gives null modifiers, because Koine cannot name
-that modifier. An item without a key gives no shortcut, whatever its mask. In
+that modifier. A key with no mask also gives null modifiers, because Koine
+cannot tell which modifiers the menu shows. An item without a key gives no
+shortcut, whatever its mask. In
 the probe, such items gave the masks 0 and 8.
 
 ### Unknown submenus
@@ -256,9 +260,10 @@ The provider reads in this order:
 5. It reads the `AXMenuBar` attribute of the app. When the app gives none, the
    status is `NO_MENU_BAR`.
 6. It walks each menu bar item that the read covers, the `AXMenu` under it,
-   and each item and submenu in turn. It reads the fields and the identifier
-   of each item with one `AXUIElementCopyMultipleAttributeValues` call. It
-   performs no action.
+   and each item and submenu in turn. It reads the fields, the identifier and
+   the children of each item with one `AXUIElementCopyMultipleAttributeValues`
+   call. For an item with children, it reads the role of each child, and then
+   the children of the `AXMenu` child. It performs no action.
 7. At a read of the app menu bar, a later menu that holds the identifier of
    About This Mac gives `MISPLACED_APPLE_MENU`. The read then holds nothing.
 8. It holds the element of each listed item, and the status is `READ`.
@@ -322,7 +327,7 @@ one listed item. Its form is
 - `<pid>` and `<start>` name the process incarnation.
 - `<session>` names the run of the provider that holds the element, as 16
   hexadecimal digits. A reference from another run names nothing.
-- `<token>` names the held element in that run.
+- `<token>` names the held element in that run, as a decimal number from 1.
 - `<check>` is the first 16 hexadecimal digits of an HMAC-SHA256. It covers
   the other parts of the reference, and the title and the shortcut that the
   read gave. It also covers the titles and the shortcuts of every item of
@@ -343,9 +348,14 @@ acted on its own window.
 The provider also holds the menu that lists each element, and the read that
 found it. After a read of the app menu bar, it keeps only the elements of the
 app menu bar that this read listed for that process. A read of the Apple menu
-does the same for the elements of the Apple menu. When a process ends, the
-provider drops its elements. So the held elements stay within the menus that
-the apps list now.
+does the same for the elements of the Apple menu.
+
+A read that lists nothing,
+such as one with the status `MISPLACED_APPLE_MENU`, leaves no element of that
+read for the process. A separator gets no reference, so the provider holds no
+separator. At each read, the provider checks whether each process with held
+elements still runs, and it drops the elements of each process that ended. So
+the held elements stay within the menus that the apps list now.
 
 ### Why a reference carries check digits
 

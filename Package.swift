@@ -102,6 +102,10 @@ let package = Package(
         // provider's, linked in by symlink as source.
         .target(name: "InputProviderLogic", path: "Providers/InputProvider/Logic"),
         .testTarget(name: "InputProviderLogicTests", dependencies: ["InputProviderLogic"]),
+        // The same for the menus provider. Its kernel start-instant helper is the desktop provider's, linked in by
+        // symlink as source.
+        .target(name: "MenusProviderLogic", path: "Providers/MenusProvider/Logic"),
+        .testTarget(name: "MenusProviderLogicTests", dependencies: ["MenusProviderLogic"]),
         // The same for the workspace provider, whose Logic is the provider itself,
         // built against a native adapter a test substitutes. Its kernel start-instant
         // helper is the desktop provider's, linked in by symlink as source.

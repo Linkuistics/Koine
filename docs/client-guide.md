@@ -553,6 +553,47 @@ The four events pass the session event tap, so a keyboard tap of your client see
 
 Three cases can send Control and the digit to the front app instead. The shortcut setting or the desktops can change in the instant before macOS reads the chord. macOS may not have applied a shortcut setting yet. With several displays, macOS can number the desktops in another way than Koine, which counts them in the order that the window server reports.
 
+## Reading app menus
+
+Koine 0.8.0 serves target capture and the two reads of the [app menus spec](specs/app-menus.md). A Koine 0.7.0 host does not serve them, so introspect the schema before you use the [operations](design/menus-operations.graphql). This tree does not serve the presses yet. Your client owns the filtering, the search and the presentation of the items.
+
+First capture a target under `menus:read`. Call `menusFrontTarget` to capture the app that macOS reports as active. Call `menusTarget` with a process identity that your client captured, as `{ pid, startedAt }`. Capture works as in app input. A target with `protection` set to `PROTECTED` is Koine itself, and its `ref` is null. A menus reference is not an input or a desktop reference.
+
+Then read the app menu bar of the target, or its Apple menu, under `menus:read`. The app can be in front or in the background.
+
+```graphql
+query AppMenuBar($target: Reference!) {
+  menusAppMenuBar(target: $target) {
+    status
+    menus {
+      title
+      enabled
+      items { ref depth title separator enabled ticked shortcut { character keyCode glyph modifiers } submenu }
+    }
+  }
+}
+```
+
+Each menu gives one flat list of its items and of the items of its submenus. Each item comes before the items of its submenu. Its `depth` says where it belongs. Depth 0 is an item of the menu itself, 1 is an item of its submenu, and so on. An item belongs to the nearest earlier item whose depth is one less. Rebuild the tree from `depth` in one pass.
+
+A read is a snapshot. Koine never opens a menu, brings the app to the front or sends a key. So an item reports `submenu` as `UNKNOWN` when Accessibility lists its submenu with no items. That submenu can be empty, or the app can fill it only when it opens.
+
+An app in the background disables many items that act on a window or a document. So `enabled` changes when the app comes to the front.
+
+Accessibility marks no separator. Koine reports `separator` for an item that has no title, is disabled, and has no shortcut and no submenu.
+
+The title is what the item gives Accessibility, and it can differ from the screen. The shortcut gives the key as a character, as a key code or as a glyph. Each part that the app does not give is null. Map a key code or a glyph to a symbol yourself. `modifiers` is null when the app gives a modifier that Koine does not know.
+
+The `status` says what the read found. `READ` gives the list. `NO_MENU_BAR` means that the app gives Accessibility no menu bar. `PROTECTED_TARGET` means that the target is Koine, and Koine read nothing. For each status except `READ`, the list is null. An empty list of menus means that the menu bar holds the Apple menu alone.
+
+`menusAppMenuBar` never lists the Apple menu. Read it with `menusAppleMenu`, whose items have the same form. Koine reads it through the menu bar of the target that you name, so any app serves.
+
+Koine treats the first menu of the menu bar as the place of the Apple menu. It treats the identifier of About This Mac as its content. `NO_APPLE_MENU` means that the first menu does not hold that identifier. `MISPLACED_APPLE_MENU` at a read of the app menu bar means that a later menu holds it, so Koine lists none of the menus.
+
+Each item that is not a separator has a `ref` for a press. Pass it unchanged. It names the item for this run of Koine, and a read after a restart gives new references.
+
+A read that does not finish within 4 s fails, with no partial list, and you read again. A stale or wrong-kind reference, or a process that is not an app, raises `unavailable`. Without Accessibility consent, a read raises a permission error that names `accessibility`. Item titles can name open windows, recent documents and visited web pages. The Recent Items submenu of the Apple menu can name recent apps and documents. So ask for `menus:read` only when your client needs it.
+
 ## Searching for applications and files
 
 Raw filesystem search belongs to the client. The client chooses its traversal engine, permissions, filtering, ordering and budgets. The [native discovery design](specs/workspace-search.md) supplies special locations. It also supplies named catalogues of applications and System Settings on macOS 26+ Apple Silicon. **Koine 0.4.0 serves `workspaceSpecialLocations` and `workspaceApplications`, and nothing else of that design.** The rest of this section describes the full design, which later releases serve.

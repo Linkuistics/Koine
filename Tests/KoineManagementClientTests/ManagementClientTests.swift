@@ -63,12 +63,15 @@ import Testing
         let served = try await withServer { _, client in try await client.capabilityDisclosures() }
         #expect(
             Set(served.keys) == [
-                "desktop:control", "desktop:read", "input:control", "input:read", "workspace:control", "workspace:read",
+                "desktop:control", "desktop:read", "input:control", "input:read", "menus:control", "menus:read",
+                "workspace:control", "workspace:read",
             ])
         #expect(served["desktop:control"] == CapabilityDisclosures.desktopControl)
         #expect(served["desktop:read"] == CapabilityDisclosures.desktopRead)
         #expect(served["input:control"] == CapabilityDisclosures.inputControl)
         #expect(served["input:read"] == CapabilityDisclosures.inputRead)
+        #expect(served["menus:control"] == CapabilityDisclosures.menusControl)
+        #expect(served["menus:read"] == CapabilityDisclosures.menusRead)
         #expect(served["workspace:control"] == CapabilityDisclosures.workspaceControl)
         #expect(served["workspace:read"] == CapabilityDisclosures.workspaceRead)
     }

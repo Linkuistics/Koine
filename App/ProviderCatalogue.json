@@ -24,7 +24,14 @@
       "schema": "1.0.0",
       "signingIdentifier": "dev.antony.Koine.provider.input"
     },
-    { "providerId": "menus", "graphQLPrefix": "Menus" },
+    {
+      "providerId": "menus",
+      "graphQLPrefix": "Menus",
+      "bundle": "Menus.koineprovider",
+      "release": "1.0.0",
+      "schema": "1.0.0",
+      "signingIdentifier": "dev.antony.Koine.provider.menus"
+    },
     { "providerId": "iterm", "graphQLPrefix": "Iterm" },
     { "providerId": "herdr", "graphQLPrefix": "Herdr" }
   ]
