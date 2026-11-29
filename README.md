@@ -70,6 +70,8 @@ A client with `menus:control` calls `menusPressItem` to press one item that a re
 
 A press sends no keystroke, and Koine never brings the app to the front. An app in the background disables many window items, so a client focuses a window of the app first, with `desktopFocusWindow`. The app acts as if the user chose the item, destructive items included. The Settings window states this reach before a person grants `menus:control`. The [client guide](docs/client-guide.md#pressing-menu-items) describes the two presses and their outcomes.
 
+One VM run accepts the app menu bar. It reads six apps and the Apple menu, and it presses items in three apps and the Apple menu. The notarised 0.8.0 bundle passed it too ([record](docs/verification/app-menus-acceptance-vm.md)). In the compatibility pairs, the released 0.7.0 host refuses menus 1.0.0 ([record](docs/verification/app-menus-compatibility.md)).
+
 Koine 0.4.0 implements the
 [selection of independently updated first-party providers](docs/specs/machine.md#first-party-provider-selection)
 of the workflow extension. At startup, it chooses one compatible bundle for each
@@ -78,10 +80,10 @@ Koine recorded the acceptance of this selection before 0.3.0. That acceptance is
 established, except for the parts that need the certificate of a second
 Developer ID team.
 
-Apple notarised Koine 0.7.0. Its six release checks passed in VMs on Apple
+Apple notarised Koine 0.8.0. Its six release checks passed in VMs on Apple
 Silicon that enforce Gatekeeper
-([record](docs/verification/app-input-vm.md#release-checks-on-the-notarised-bundle)).
-Five ran on macOS 27.2.1, and the app input check ran on macOS 27.0.1. The
+([record](docs/verification/app-menus-acceptance-vm.md#release-checks-on-the-notarised-bundle)).
+Five ran on macOS 27.2.1, and the app menus check ran on macOS 27.0.1. The
 checks of 0.4.0 passed on macOS 27.0.1.
 
 The one supported platform is macOS 26. The runs on macOS 26.5 rest on 0.3.0, and no later run repeated them. The

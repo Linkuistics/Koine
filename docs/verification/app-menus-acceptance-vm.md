@@ -7,6 +7,9 @@ and it reads the Apple menu in a read of its own. A client with
 Apple menu also needs `desktop:control`. The run accepts the happy path of
 these operations on the signed bundle, in one clean VM.
 
+The notarised 0.8.0 bundle passed the same run again, as the
+[release checks](#release-checks-on-the-notarised-bundle) state.
+
 **The accepted run passed every step.** Koine read the app menu bars of
 Safari, Finder, TextEdit, Zed, Zotero and Obsidian in the background. The
 independent Accessibility reader agreed with each read, item by item. The
@@ -261,6 +264,36 @@ every press acted.
   client did not keep the body of an HTTP error. It now keeps it, and the
   check requires the status 403.
 
+## Release checks on the notarised bundle
+
+Koine 0.8.0 shipped as the notarised bundle with CDHash
+`9194a47a08c8b33b58f983db10aebcacc5e486d5`. Apple accepted submission
+`25bed2f6-9006-497c-89c7-c073d956dd9d`, and the ticket is stapled. The zip of
+the GitHub release has the SHA-256
+`4efbce2d33343fc3ced1eb5ce34fa8c85668ad07c81c5c0cedb841a200638bf3`. The six
+release checks ran on that bundle on 2026-11-29. The app menus check ran in a
+clone of the launcher image, with macOS 27.0.1 (26A434). The other five ran in
+clones of macOS 27.2.1 (26B131).
+
+| Check | Result |
+|---|---|
+| `task app:vm-verify-app-menus` | Every step of the accepted run passed again ([app-menus-acceptance-20261129T203007.log](app-menus-acceptance-vm/app-menus-acceptance-20261129T203007.log)). The six app reads and the Apple menu read agreed with the reader, and all 23 witnessed calls were passive. Eight presses acted, and each refusal pressed nothing. |
+| `task app:vm-verify-release` | Passed (`release-20261129T203026.log`). |
+| `task app:vm-verify-grant-workflows` | Passed (`grant-workflows-20261129T203640.log`). |
+| `task app:vm-verify-notarized` | Passed (`notarized-20261129T204225.log`). The bundled desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2 were `ACTIVE` under quarantine. |
+| `task app:vm-verify-disclosure` | Passed (`disclosure-20261129T204534.log`). Koine served eight disclosures, the two menus disclosures among them. |
+| `task app:vm-verify-menu-bar` | Passed (`menu-bar-20261129T204910.log`). This check is about the menu bar item of Koine itself. |
+
+In the app menus check, the first read of Safari in the background failed
+after 4,115 ms with "The app did not answer in time. Read again." The walk
+reached its deadline of 4 s. The read again succeeded after 1,075 ms, and the
+run recorded the failure, as the script allows. Finder again listed a
+disabled "Hide Path Bar" in the background and "Show Path Bar" in front.
+
+Every check passed on the first attempt. After each run, the bundle had the
+same CDHash. The transcripts other than the app menus transcript stay in
+`.build/vm-verify` on the host that ran them.
+
 ## What this does not claim
 
 - **Another macOS release.** The guest ran macOS 27.0.1. The recognition of
@@ -273,12 +306,16 @@ every press acted.
   count or a window. A receipt says only that Koine pressed the item.
 - **A slow app.** A read that does not finish in time fails, and the client
   reads again. The run met one such read of Safari before the accepted run,
-  and the contract limits each call to 2 s.
+  and the release check met another. The contract limits each call to 2 s and
+  the walk to 4 s. Issue
+  [#39](https://github.com/Linkuistics/Koine/issues/39) holds this limit.
+- **A title that follows the front state.** Finder titles its path bar item by
+  the front state, so a reference from a background read gives `CHANGED` in
+  front. Issue [#40](https://github.com/Linkuistics/Koine/issues/40) holds this
+  case.
 - **The race.** The run did not change a menu in the instant between the
   check and the press.
 - **A menu that looks the same.** The run did not make an app move its items
   so that every title and shortcut stayed the same.
 - **A press on a system action.** The run never pressed Sleep, Lock Screen,
   Log Out, Restart or Shut Down.
-- **The notarised build.** The run used the signed bundle from `task app`. The
-  release checks of 0.8.0 run on the notarised build.
