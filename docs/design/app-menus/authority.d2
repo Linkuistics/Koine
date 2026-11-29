@@ -1,0 +1,21 @@
+# Labelled graph: which capabilities each menus operation needs. It omits the read of each receipt, which needs the same set.
+direction: right
+classes: {
+  start: {style: {fill: "#25364B"; font-color: "#FFFFFF"; bold: true; stroke-width: 3}}
+}
+Grant: "Start here · A grant" {class: start}
+Read: "menus:read"
+Control: "menus:control"
+Desktop: "desktop:control"
+Capture: "Target capture\nmenusFrontTarget\nmenusTarget(process)"
+Reads: "Reads\nmenusAppMenuBar\nmenusAppleMenu"
+Press: "Press an item of the app\nmenusPressItem"
+ApplePress: "Press an item of the Apple menu\nmenusPressAppleMenuItem\nSleep, Restart, Shut Down and others"
+Grant -> Read: "holds"
+Grant -> Control: "holds"
+Grant -> Desktop: "holds"
+Read -> Capture: "admits alone"
+Read -> Reads: "admits alone"
+Control -> Press: "admits alone"
+Control -> ApplePress: "admits, with desktop:control"
+Desktop -> ApplePress: "admits, with menus:control"

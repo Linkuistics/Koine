@@ -1,0 +1,27 @@
+# Labelled graph: what each menus read lists from the menu bar of one target, and what a press goes to. It omits target capture, which app input draws.
+direction: down
+classes: {
+  start: {style: {fill: "#25364B"; font-color: "#FFFFFF"; bold: true; stroke-width: 3}}
+  hidden: {style: {stroke-dash: 4}}
+}
+Target: "Start here · A menus target\none process incarnation\nnever Koine" {class: start}
+Bar: "AXMenuBar of the app\nread in front or in the background"
+First: "Menu bar item 0\nthe place of the Apple menu"
+Rest: "Menu bar items 1 and later\nFile, Edit, View and so on"
+Check: "Holds an item with the identifier\n_aboutThisMacRequested: ?" {shape: diamond}
+AppleRead: "menusAppleMenu\nstatus READ, items"
+NoApple: "menusAppleMenu\nstatus NO_APPLE_MENU, no items" {class: hidden}
+AppRead: "menusAppMenuBar\nstatus READ, menus\nnever item 0"
+Items: "One flat list per menu\nitem, depth, title, separator,\nenabled, ticked, shortcut, submenu"
+Held: "Held element of each listed item\ntoken by CFEqual, check digits\nof the title and the shortcut"
+Target -> Bar: "1 · reads"
+Bar -> First: "2 · splits"
+Bar -> Rest: "2 · splits"
+First -> Check: "3 · tests"
+Check -> AppleRead: "yes · lists"
+Check -> NoApple: "no · lists nothing"
+Rest -> AppRead: "3 · lists"
+AppRead -> Items: "4 · gives"
+AppleRead -> Items: "4 · gives"
+Items -> Held: "5 · issues a reference to"
+Key: "Key\nDashed border: a read that lists nothing\nCapitals: a status of the read\nItem 0 never reaches menusAppMenuBar" {shape: text; near: bottom-right}

@@ -1,0 +1,74 @@
+{
+  "title": "App menus · Koine 0.8.0 design",
+  "intro": "The menus provider of the app menu bar: target capture, a read of the app menu bar, a read of the Apple menu, and a press on one listed item. Every view is the design of the menu-bar-k3 leaf, and a review leaf will challenge it. Each graph has its entry at the dark node labelled Start here, and numbered arrows give the order of the steps. The contract is docs/specs/app-menus.md.",
+  "groups": [
+    {
+      "id": "reads",
+      "title": "Reads",
+      "description": "What each read lists from the menu bar of one target, and what a reference names."
+    },
+    {
+      "id": "presses",
+      "title": "Presses",
+      "description": "The check before a press, and each refusal."
+    },
+    {
+      "id": "authority",
+      "title": "Authority",
+      "description": "Which capabilities each operation needs."
+    }
+  ],
+  "discussion": {
+    "title": "Read the app menu bar and press one listed item",
+    "status": "Proposed, from decisions that Antony settled",
+    "summary": "Antony settled the scope, the separate Apple menu and its grants in plan-k1, and the refusal of a disabled item in menu-probe-k2. This design fixes the shapes: a flat list of items per menu, an item reference that carries check digits of the title and the shortcut, and a fail-safe rule that never lists the first menu bar item as a menu of the app. A review leaf will challenge it before implementation.",
+    "diagramIds": [
+      "model",
+      "press-flow",
+      "authority"
+    ],
+    "updatedDiagrams": [
+      {
+        "id": "model",
+        "summary": "New: the split of the first menu bar item, the two reads and the held elements."
+      },
+      {
+        "id": "press-flow",
+        "summary": "New: the check before a press, with every refusal before AXPress."
+      },
+      {
+        "id": "authority",
+        "summary": "New: menus:read for capture and reads, menus:control for app items, and menus:control with desktop:control for the Apple menu."
+      }
+    ]
+  },
+  "diagrams": [
+    {
+      "id": "model",
+      "group": "reads",
+      "title": "Labelled graph: what each read lists from the menu bar of one target",
+      "renderer": "svg",
+      "source": "model.d2",
+      "rendered": "model.svg",
+      "caption": "Proposed. Koine treats the first menu bar item as the place of the Apple menu. The read of the app menu bar never lists it. The read of the Apple menu lists it only when it holds the identifier of About This Mac. So a change of identifiers can hide the Apple menu, but it cannot let menus:control alone press Sleep. Each read gives one flat list of items per menu, with a depth, and holds the element of each listed item."
+    },
+    {
+      "id": "press-flow",
+      "group": "presses",
+      "title": "Flowchart: press one listed item, with every check before the press",
+      "renderer": "svg",
+      "source": "press-flow.d2",
+      "rendered": "press-flow.svg",
+      "caption": "Proposed. Koine checks consent and refuses a reference that names the Koine process. Then it resolves the held element and refuses an item of the other press. It checks that the menu still lists the element, reads the item again, and refuses a changed title or shortcut, a submenu and a disabled item, in that order. Then it performs AXPress, with no keystroke and no activation. A disabled item keeps its reference, so a client focuses a window of the app and presses again."
+    },
+    {
+      "id": "authority",
+      "group": "authority",
+      "title": "Labelled graph: the capabilities of each menus operation",
+      "renderer": "svg",
+      "source": "authority.d2",
+      "rendered": "authority.svg",
+      "caption": "Settled by Antony in plan-k1. Read does not imply control. The Apple menu press declares desktop:control as an additional capability requirement, as the Space switch of input does. So when the desktop provider is not admitted, the missing-owner cascade removes the whole menus contribution."
+    }
+  ]
+}

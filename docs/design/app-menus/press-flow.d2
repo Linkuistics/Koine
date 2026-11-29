@@ -1,0 +1,47 @@
+# Flowchart: press one listed item, with every check before the press. It omits the host's grant check, which the authority view draws.
+direction: down
+classes: {
+  start: {style: {fill: "#25364B"; font-color: "#FFFFFF"; bold: true; stroke-width: 3}}
+  refusal: {style: {stroke-dash: 4}}
+}
+Call: "Start here · menusPressItem or\nmenusPressAppleMenuItem\nitem reference, grants admitted" {class: start}
+Consent: "Accessibility\nconsent?" {shape: diamond}
+Held: "Reference names a\nheld element?" {shape: diamond}
+Koine: "Reference names\nthe Koine process?" {shape: diamond}
+Kind: "Item from the read\nthat this press serves?" {shape: diamond}
+Live: "Process incarnation live, and\nthe menu still lists the element?" {shape: diamond}
+Fresh: "Read the element again\nin one call"
+Same: "Same title and\nshortcut?" {shape: diamond}
+Sub: "Has a\nsubmenu?" {shape: diamond}
+Enabled: "Enabled?" {shape: diamond}
+Press: "AXPress on the held element\nno keystroke, no activation"
+Pressed: "Outcome PRESSED"
+OsPermission: "os-permission error\npressed nothing" {class: refusal}
+Stale: "unavailable error\npressed nothing" {class: refusal}
+Protected: "Outcome PROTECTED_TARGET\npressed nothing" {class: refusal}
+Other: "Outcome APPLE_MENU_ITEM\nor APP_MENU_ITEM\npressed nothing" {class: refusal}
+Changed: "Outcome CHANGED\nread again" {class: refusal}
+HasSub: "Outcome HAS_SUBMENU\npressed nothing" {class: refusal}
+Disabled: "Outcome DISABLED\nfocus a window of the app,\nthen press again" {class: refusal}
+Failed: "failed error\nthe app can have acted"
+Call -> Consent: "1 · checks"
+Consent -> OsPermission: "no · refuses"
+Consent -> Koine: "2 · yes · parses the reference"
+Koine -> Protected: "yes · refuses"
+Koine -> Held: "3 · no · resolves"
+Held -> Stale: "no · refuses"
+Held -> Kind: "4 · yes · compares"
+Kind -> Other: "no · refuses"
+Kind -> Live: "5 · yes · lists the menu"
+Live -> Stale: "no · refuses"
+Live -> Fresh: "6 · yes · reads"
+Fresh -> Same: "7 · compares"
+Same -> Changed: "no · refuses"
+Same -> Sub: "8 · yes"
+Sub -> HasSub: "yes · refuses"
+Sub -> Enabled: "9 · no"
+Enabled -> Disabled: "no · refuses"
+Enabled -> Press: "10 · yes · presses, in front or in the background"
+Press -> Pressed: "11 · returns"
+Press -> Failed: "Accessibility error"
+Key: "Key\nDashed border: a refusal, Koine pressed nothing\nCapitals: an outcome of the receipt\nLower case: a GraphQL error" {shape: text; near: bottom-right}

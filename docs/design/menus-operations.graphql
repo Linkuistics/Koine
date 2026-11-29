@@ -1,0 +1,59 @@
+# Example client operations for the menus 1.0.0 design of the app menu bar (menus-schema.graphql).
+# task design:app-menus-check validates every operation here against the core, desktop 1.0.2, input 1.0.0, menus 1.0.0 and
+# workspace 1.0.2, composed.
+
+# Front target: menus:read. A client reads the front app when its user starts an interaction. A null ref means that the
+# target is Koine, whose menus Koine never reads.
+query MenusFrontTarget {
+  menusFrontTarget { ref name bundleIdentifier protection }
+}
+
+# Captured target: menus:read. A client that captured the process incarnation itself resolves it here.
+# An absent process, a reused process identifier, or a process that is not an app is ordinary null.
+query MenusTargetForProcess($process: MenusProcessIdentity!) {
+  menusTarget(process: $process) { ref name bundleIdentifier protection }
+}
+
+# The app menu bar: menus:read. One read returns every menu and every item, at every depth, in one flat list per menu.
+# The client rebuilds the tree from depth, and it filters and searches the items itself. menus is null unless status is READ.
+query AppMenuBar($target: Reference!) {
+  menusAppMenuBar(target: $target) {
+    status
+    menus {
+      title
+      enabled
+      items {
+        ref
+        depth
+        title
+        separator
+        enabled
+        ticked
+        shortcut { character keyCode glyph modifiers }
+        submenu
+      }
+    }
+  }
+}
+
+# The Apple menu: menus:read. It is never the first menu of menusAppMenuBar. items is null unless status is READ.
+query AppleMenu($target: Reference!) {
+  menusAppleMenu(target: $target) {
+    status
+    items { ref depth title separator enabled ticked submenu }
+  }
+}
+
+# A press on an item of the app: menus:control. Finder's File > New Finder Window, from a read of Finder in the background.
+# Every outcome except PRESSED means that Koine pressed nothing. CHANGED means read again. DISABLED means that the app
+# disables the item now, often because it is in the background. The client can then focus a window of the app with
+# desktopFocusWindow under desktop:control, and press the same reference again in a later request, once the app is in front.
+mutation PressItem($item: Reference!) {
+  menusPressItem(item: $item) { outcome }
+}
+
+# A press on an item of the Apple menu: menus:control AND desktop:control. About This Mac opens System Information.
+# A menus grant alone cannot press it, and menusPressItem refuses it with APPLE_MENU_ITEM.
+mutation PressAppleMenuItem($item: Reference!) {
+  menusPressAppleMenuItem(item: $item) { outcome }
+}

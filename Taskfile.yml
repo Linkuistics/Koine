@@ -1698,6 +1698,146 @@ tasks:
     cmds:
       - python3 -m http.server {{.PORT | default "8766"}} --bind 127.0.0.1 --directory docs/design/app-input
 
+  design:app-menus-check:
+    desc: Validate the menus 1.0.0 app menu bar SDL alone, composed with the core and composed with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; check that every definition stays in the Menus namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Apple menu press states menus:control AND desktop:control, that the descriptions state the passive read, the unknown submenu, the check before a press and its limits, that the control receipts carry only enums, that the seven enums hold exactly the designed values, and that the example operations validate, with thirteen mutated subjects rejected (design check, not runtime conformance)
+    dir: clients/contract-only
+    cmds:
+      - npm ci --ignore-scripts --no-audit --no-fund
+      - |
+        node --input-type=module <<'JS'
+        import { readFileSync } from 'node:fs';
+        import { buildSchema, extendSchema, getNamedType, isEnumType, parse, validate, validateSchema } from 'graphql';
+        const read = name => readFileSync(`../../docs/design/${name}`, 'utf8');
+        // The designed roots, each with its arguments and the capability that its description states first.
+        const roots = {
+          Query: {
+            menusFrontTarget: { args: '', capability: 'menus:read. ' },
+            menusTarget: { args: 'process:MenusProcessIdentity!', capability: 'menus:read. ' },
+            menusAppMenuBar: { args: 'target:Reference!', capability: 'menus:read. ' },
+            menusAppleMenu: { args: 'target:Reference!', capability: 'menus:read. ' },
+          },
+          Mutation: {
+            menusPressItem: { args: 'item:Reference!', capability: 'menus:control. ' },
+            menusPressAppleMenuItem: { args: 'item:Reference!', capability: 'menus:control AND desktop:control. ' },
+          },
+        };
+        // What each description must state: the passive read, the reach and the limits of the root brief.
+        const phrases = {
+          menusAppMenuBar: ['without the Apple menu', 'Koine never opens a menu, brings the app to the front or sends a key', 'is UNKNOWN, never empty', 'can name open windows, recent documents and visited web pages', 'does not finish within 4 s fails'],
+          menusAppleMenu: ['acts on the whole Mac', 'Recent Items submenu can name recent apps and documents', 'Koine never opens a menu, brings the app to the front or sends a key'],
+          menusPressItem: ['whether or not the app is in front', 'Koine never brings the app to the front', 'while the item is enabled with the same title and shortcut', 'a destructive item', 'An app in the background disables many items', 'Koine cannot tell the two apart'],
+          menusPressAppleMenuItem: ['under the same check as menusPressItem', 'Sleep, Restart, Shut Down, Lock Screen and Log Out', 'acts at once, without asking', 'Koine cannot tell the two apart'],
+        };
+        const readTypes = ['MenusTarget', 'MenusAppMenuBar', 'MenusAppleMenu', 'MenusMenu', 'MenusItem', 'MenusShortcut'];
+        const receipts = { MenusItemPressReceipt: 'Control-authorized output.', MenusAppleMenuPressReceipt: 'Control-authorized output under menus:control AND desktop:control.' };
+        const enums = {
+          MenusTargetProtection: 'ADDRESSABLE,PROTECTED',
+          MenusAppMenuBarStatus: 'READ,NO_MENU_BAR,PROTECTED_TARGET',
+          MenusAppleMenuStatus: 'READ,NO_MENU_BAR,NO_APPLE_MENU,PROTECTED_TARGET',
+          MenusSubmenu: 'NONE,LISTED,UNKNOWN',
+          MenusModifier: 'COMMAND,SHIFT,OPTION,CONTROL,FUNCTION',
+          MenusItemPressOutcome: 'PRESSED,CHANGED,HAS_SUBMENU,DISABLED,APPLE_MENU_ITEM,PROTECTED_TARGET',
+          MenusAppleMenuPressOutcome: 'PRESSED,CHANGED,HAS_SUBMENU,DISABLED,APP_MENU_ITEM,PROTECTED_TARGET',
+        };
+        const argText = field => (field.args ?? []).map(a => `${a.name}:${String(a.type)}`).join();
+        const verify = ({ contribution, core, desktop, input, workspace, operations }) => {
+          const cut = parse(contribution);
+          const placeholder = buildSchema('scalar Reference type Query { placeholder: Boolean } type Mutation { placeholder: Boolean }');
+          const independent = extendSchema(placeholder, cut);
+          const composed = extendSchema(buildSchema(core), cut);
+          // Canonical composition order: desktop, input, menus, workspace.
+          const full = [parse(desktop), parse(input), cut, parse(workspace)].reduce((schema, part) => extendSchema(schema, part), buildSchema(core));
+          const errors = [...validateSchema(independent), ...validateSchema(composed), ...validateSchema(full)];
+          if (errors.length) throw new Error(errors.map(error => error.message).join('\n'));
+          // Every definition of the contribution is new and stays in the Menus namespace.
+          for (const definition of cut.definitions) {
+            if (definition.kind.startsWith('Object') && definition.kind.endsWith('Extension')) continue;
+            const name = definition.name?.value ?? '';
+            if (!name.startsWith('Menus')) throw new Error(`${name} is outside the Menus namespace`);
+          }
+          // Only the designed roots are added, each with its arguments, its capability and its stated limits.
+          const base = buildSchema(core);
+          for (const [root, designed] of Object.entries(roots)) {
+            const was = Object.keys(base.getType(root).getFields());
+            const added = Object.entries(composed.getType(root).getFields()).filter(([field]) => !was.includes(field));
+            if (added.map(([field]) => field).join() !== Object.keys(designed).join()) throw new Error(`${root} adds ${added.map(([field]) => field).join()}`);
+            for (const [field, value] of added) {
+              if (argText(value) !== designed[field].args) throw new Error(`${root}.${field} takes ${argText(value)}`);
+              if (!(value.description ?? '').startsWith(designed[field].capability)) throw new Error(`${root}.${field} does not state ${designed[field].capability.trim()}`);
+              for (const phrase of phrases[field] ?? []) {
+                if (!(value.description ?? '').includes(phrase)) throw new Error(`${root}.${field} does not state: ${phrase}`);
+              }
+            }
+          }
+          for (const name of readTypes) {
+            if (composed.getType(name)?.description?.startsWith('All fields require menus:read.') !== true) throw new Error(`${name} does not state menus:read`);
+          }
+          // A control receipt carries no read data: each of its fields is an enum.
+          for (const [name, prefix] of Object.entries(receipts)) {
+            const receipt = composed.getType(name);
+            if (receipt?.description?.startsWith(prefix) !== true) throw new Error(`${name} does not state its control authority`);
+            for (const [field, value] of Object.entries(receipt.getFields())) {
+              if (!isEnumType(getNamedType(value.type))) throw new Error(`${name}.${field} carries ${getNamedType(value.type)}, which is not an enum`);
+            }
+          }
+          for (const [name, values] of Object.entries(enums)) {
+            if (composed.getType(name)?.getValues?.().map(v => v.name).join() !== values) throw new Error(`${name} is not ${values}`);
+          }
+          // Every example operation validates against the core, desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2, composed.
+          const operationErrors = validate(full, parse(operations));
+          if (operationErrors.length) throw new Error(operationErrors.map(error => error.message).join('\n'));
+          return Object.values(roots).flatMap(Object.keys).length;
+        };
+        const subject = {
+          contribution: read('menus-schema.graphql'),
+          core: read('core-schema-extension-host.graphql'),
+          desktop: read('desktop-pointer-media-schema.graphql'),
+          input: read('input-schema.graphql'),
+          workspace: read('workspace-discovery-schema.graphql'),
+          operations: read('menus-operations.graphql'),
+        };
+        const count = verify(subject);
+        const swap = (key, from, to) => s => {
+          const changed = s[key].replace(from, to);
+          if (changed === s[key]) throw new Error(`Control mutation did not apply: ${from}`);
+          return { ...s, [key]: changed };
+        };
+        const controls = [
+          ['a root without its capability', swap('contribution', '"menus:read. Reads the app menu bar', '"Reads the app menu bar')],
+          ['an Apple menu press that states menus:control alone', swap('contribution', '"menus:control AND desktop:control. Presses', '"menus:control. Presses')],
+          ['an undesigned root added', swap('contribution', '  menusAppleMenu(target: Reference!): MenusAppleMenu\n', '  menusAppleMenu(target: Reference!): MenusAppleMenu\n  menusOpenSubmenu(item: Reference!): MenusAppleMenu\n')],
+          ['a press by a path of titles in place of a reference', swap('contribution', 'menusPressItem(item: Reference!)', 'menusPressItem(path: [String!]!)')],
+          ['an app menu bar read that may list the Apple menu', swap('contribution', 'its menus in order, without the Apple menu, with', 'its menus in order, with')],
+          ['a read description that allows opening', swap('contribution', 'Koine never opens a menu, brings the app to the front or sends a key. A submenu', 'A submenu')],
+          ['a press description without the limit of an item with the same title', swap('contribution', 'If the app puts another item with the same title and shortcut in the place of the item, Koine cannot tell the two apart, and it presses the new item. ', '')],
+          ['an Apple menu press description without the items that act at once', swap('contribution', ', and Restart and Shut Down each have an item that acts at once, without asking', '')],
+          ['an empty submenu reported as known', swap('contribution', 'enum MenusSubmenu { NONE LISTED UNKNOWN }', 'enum MenusSubmenu { NONE LISTED EMPTY UNKNOWN }')],
+          ['an app press that accepts an Apple menu item', swap('contribution', 'PRESSED CHANGED HAS_SUBMENU DISABLED APPLE_MENU_ITEM PROTECTED_TARGET', 'PRESSED CHANGED HAS_SUBMENU DISABLED PROTECTED_TARGET')],
+          ['a receipt that carries the item', swap('contribution', '  outcome: MenusItemPressOutcome!\n', '  outcome: MenusItemPressOutcome!\n  item: MenusItem\n')],
+          ['a definition outside the Menus namespace', swap('contribution', 'scalar MenusProcessStart', 'scalar MenusProcessStart\nscalar DesktopMenuItem')],
+          ['an operation that asks for an undesigned field', swap('operations', 'menusPressAppleMenuItem(item: $item) { outcome }', 'menusPressAppleMenuItem(item: $item) { outcome title }')],
+        ];
+        for (const [label, mutate] of controls) {
+          let rejected = false;
+          const mutated = mutate(subject);
+          try { verify(mutated); } catch { rejected = true; }
+          if (!rejected) throw new Error(`Control accepted ${label}`);
+        }
+        console.log(`Menus SDL valid alone, with the core and with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; every definition in the Menus namespace; ${count} designed roots added, each with its arguments, its capability and its stated limits; receipts carry only enums; seven enums exact; example operations valid; ${controls.length} mutated subjects rejected. Design only: runtime is held by swift test and task conformance.`);
+        JS
+
+  design:app-menus-render:
+    desc: Render the app menus views from their D2 sources (D2 0.10.0, Dagre layout, theme 0, dark theme 200)
+    dir: docs/design/app-menus
+    cmds:
+      - for: [model, press-flow, authority]
+        cmd: d2 --layout=dagre --theme=0 --dark-theme=200 {{.ITEM}}.d2 {{.ITEM}}.svg
+
+  design:app-menus-serve:
+    desc: Serve only the app menus views on loopback (PORT overrides 8767)
+    cmds:
+      - python3 -m http.server {{.PORT | default "8767"}} --bind 127.0.0.1 --directory docs/design/app-menus
+
   design:long-action-api-check:
     desc: Compile/link public long-action mechanism candidates without running them; declarations are not native acceptance
     cmds:

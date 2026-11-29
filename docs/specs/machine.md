@@ -2114,6 +2114,34 @@ reach, and the input provider needs no disclosure feature of the host.
 | `input:read` | Reads which app is the front app, with its name and bundle identifier. Reads the same facts for an app process that a client names. It reads no window titles and no window contents, and it sends no keys. Sending a chord needs input:control. |
 | `input:control` | Sends a chord, one key with modifier keys such as Command-L, to a chosen app, in front or in the background. The app acts as if the user pressed the keys. So a chord sent to a terminal can type and run commands as the user. A chord can also make any app do what its keyboard shortcuts do, such as close a window or send a message. It can change a setting in System Settings, and it can answer a consent, password or security prompt of macOS. It types no text string. Koine never brings an app to the front, and it never sends a chord to itself. An app in the background can ignore a chord, act on a window behind other apps, or come to the front. No other app receives the chord. With desktop:control too, it switches to Mission Control desktop 1 to 9 by posting Control and the digit, as the keyboard does. It first checks that the shortcut is on and that the Mission Control desktop exists. The shortcut setting or the Mission Control desktops can change in the instant before macOS reads the chord. Then the front app can receive Control and the digit instead. The front app can also receive them when macOS has not applied a shortcut setting yet. It can receive them too when macOS numbers the desktops of several displays differently from Koine. |
 
+The app menu bar adds the menus capabilities in Koine 0.8.0, as the
+[app menus spec](app-menus.md) designs them. This design fixes the text below.
+The core serves it in `CapabilityDisclosures` when the menus provider ships,
+and all three native grant views and management use the same entries. Every
+earlier host keeps the menus slot reserved-only and serves no menus
+capability. So no earlier grant gets this reach, and the menus provider needs
+no disclosure feature of the host.
+
+| Capability | Disclosure in Koine 0.8.0 |
+| --- | --- |
+| `menus:read` | Reads the menu bar of an app that a client names, in front or in the background. It reads the title of each menu and item. For an item, it also reads whether it is a separator, enabled or ticked, its keyboard shortcut and whether it has a submenu. Titles can name open windows, recent documents and visited web pages. It reads the Apple menu in a read of its own, and its Recent Items submenu can name recent apps and documents. It also reads which app is the front app, with its name and bundle identifier. It never opens a menu, brings an app to the front or sends a key, and it reads no menu of Koine. Pressing an item needs menus:control. |
+| `menus:control` | Presses an item in the menu bar of an app, in front or in the background, as if the user chose it. It can press any item that the app exposes, destructive items included, such as Quit, Move to Trash or Empty Trash. The app reacts in its own way: it can open or focus a window, or come to the front. Koine never brings an app to the front itself, and it never presses an item of Koine. It presses only an item that a client read, and only while the item is enabled with the same title and keyboard shortcut. An app in the background disables many window and document items, and Koine does not press a disabled item. It opens no menu or submenu. With desktop:control too, it presses the items of the Apple menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log Out. Restart and Shut Down each have an item that acts at once, without asking. |
+
+Koine 0.8.0 adds two sentences to the end of the `desktop:control` text of
+Koine 0.6.0. They state the same Apple menu reach. A grant gets it only with
+`menus:control` in the same grant, which no earlier grant holds. So the host
+still advertises `desktop-disclosures-v2` and `desktop-disclosures-v1`, and it
+advertises no new feature. The two sentences are these:
+
+<!-- tc: off because this is the served disclosure text, quoted verbatim -->
+
+> With menus:control in the same grant, it presses the items of the Apple
+> menu, such as About This Mac, Sleep, Restart, Shut Down, Lock Screen and Log
+> Out. Restart and Shut Down each have an item that acts at once, without
+> asking.
+
+<!-- tc: on -->
+
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 Non-selected valid copies use `REJECTED` with a precise reason: `older-than-bundled`,

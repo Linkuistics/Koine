@@ -30,3 +30,8 @@ happy-path VM run.
 - Never press Sleep, Lock Screen, Log Out, Restart or Shut Down in the run.
 - If a case needs Antony's Mac, ask him to schedule a host check. Until he sets
   the time, the leaf stays live.
+- The probe record already holds the name `docs/verification/app-menus-vm.md`.
+  Give the acceptance record another name, such as
+  `docs/verification/app-menus-acceptance-vm.md`.
+- `docs/specs/app-menus.md` holds the limits that the record states as not
+  established.

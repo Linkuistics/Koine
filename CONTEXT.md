@@ -243,6 +243,31 @@ Sleep and Shut Down. Accessibility lists it first in the menu bar of every
 app, but Koine models it apart from the menus of the app.
 _Avoid_: system menu, first menu
 
+**App menu bar**: The menus of one app, such as File and Edit, in the order of
+its menu bar and without the **Apple menu**. Each menu holds **menu items**.
+The menu bar item of Koine is not an app menu bar.
+_Avoid_: menu bar (alone), application menu
+
+**Menus target**: One **process incarnation** that a **client** captured under
+`menus:read`, named by a menus **resource reference**. It is always an app,
+and never Koine. It is not an **input target** or a desktop reference.
+_Avoid_: target app, menu target
+
+**Menu item**: One entry of a menu in the **app menu bar** or the **Apple
+menu**, with its title, its states and its keyboard shortcut. A separator is a
+menu item too. Its reference names the element that Koine holds for it.
+_Avoid_: command, action, menu entry
+
+**Unknown submenu**: A submenu that Accessibility lists with no items. It can
+be empty, or the app can fill it only when it opens, and Koine cannot tell
+which. Koine never reports it as an empty complete list.
+_Avoid_: empty submenu, lazy submenu
+
+**Press**: The menus control operation on one **menu item** that a **client**
+read. Koine performs the Accessibility press action on the held element, after
+a fresh check of the item. It is the menu invocation of the requirements.
+_Avoid_: click, select, choose
+
 <!-- tc: pending because the remaining glossary entries retain their existing conversion boundary -->
 
 **Reference withdrawal**: Permanently making a reference unavailable after

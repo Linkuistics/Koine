@@ -79,15 +79,18 @@ one scope. Their positions encode their dependencies.
    version numbers. It adds the grants of the Apple menu to the decision
    record on provider authority. It decides whether its design needs an
    adversarial review. It needs 1.
-3. `menus-read` (impl): the first menus provider bundle, with target capture,
-   the two reads and the disclosures. It adds their L and G tests. It needs 2.
-4. `menus-press` (impl): the two press operations, and their L and G tests. It
-   needs 3, because both leaves change the menus schema.
-5. `menu-bar-acceptance` (impl): the N check and the VM run. It needs 3, 4 and
+3. `menu-bar` (review-design): the adversarial review of the design, which
+   `menu-bar-k3` cut. Its findings go to an integration step only if they
+   warrant one. It needs 2.
+4. `menus-read` (impl): the first menus provider bundle, with target capture,
+   the two reads and the disclosures. It adds their L and G tests. It needs 3.
+5. `menus-press` (impl): the two press operations, and their L and G tests. It
+   needs 4, because both leaves change the menus schema.
+6. `menu-bar-acceptance` (impl): the N check and the VM run. It needs 4, 5 and
    any review.
-6. `release-0-8-0` (impl): it sets the version, notarises the build and runs
+7. `release-0-8-0` (impl): it sets the version, notarises the build and runs
    the release checks on the notarised build. Then it publishes the release
-   and files the issues. Antony approves each public step. It needs 5.
+   and files the issues. Antony approves each public step. It needs 6.
 
 ## Pointers
 
@@ -104,6 +107,9 @@ one scope. Their positions encode their dependencies.
   "Test seams". Its authority rows for this grove are the menu hierarchy row
   and the menu invocation row. Its trace rows are "Application menu bar" and
   "Grant disclosure".
+- `docs/specs/app-menus.md` is the menus contract that `menu-bar-k3` wrote.
+  `docs/design/menus-schema.graphql` and `docs/design/menus-operations.graphql`
+  are its design, and `task design:app-menus-check` checks them.
 - `docs/specs/app-input.md` is the nearest precedent. It shows target capture,
   the protected target, the versions and the test seams of a new provider.
 - `docs/specs/machine.md` is the machine contract. Its section "Reserved

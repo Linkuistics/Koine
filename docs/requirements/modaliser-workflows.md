@@ -293,10 +293,30 @@ macOS menu bar, and Dock menus.
 
 When a client inspects an available menu, it receives the hierarchy and the
 order of the menu. It also receives the labels and the separators, the enabled
-and ticked states, the keyboard shortcuts, and whether a submenu still needs
-opening. Metadata that is not available stays distinct from actual state, and
-Koine does not invent it. Menu-item icons are not required. A client can
+and ticked states, the keyboard shortcuts, and whether Koine knows the items of
+each submenu. Metadata that is not available stays distinct from actual state,
+and Koine does not invent it. Menu-item icons are not required. A client can
 inspect a disabled item, and Koine cannot invoke it as an enabled action.
+
+An application in the background disables many items that act on a window or
+a document. Koine reports that state, and it does not invoke such an item. A
+client that needs the item focuses a window of the application first, with a
+desktop operation. Antony decided this on 29 November 2026, from the evidence
+of the [menu probe](../verification/app-menus-vm.md).
+
+#### Scenario: the Apple menu
+
+Accessibility lists the Apple menu as the first menu in the menu bar of every
+application. Its items act on the whole Mac, such as Sleep, Restart and Shut
+Down. So Koine models the Apple menu apart from the menus of the application.
+A read of the application's menus never lists it. A client reads it in a read
+of its own, under `menus:read`.
+
+An invocation of an item of the Apple menu needs `menus:control` and
+`desktop:control`, as a Space switch needs input control and desktop control.
+An invocation of an item of the application needs `menus:control` alone. So a
+menus grant alone never reaches the actions of the whole Mac. Antony settled
+this model and these grants in the plan of Koine 0.8.0.
 
 #### Scenario: context target
 
@@ -313,10 +333,11 @@ open a menu or change the desktop unexpectedly.
 
 #### Scenario: lazy population
 
-Koine reports a submenu whose contents are not yet available as needing
-opening, not as an empty complete list. An explicit opening operation can put
-the submenu on screen. The client can then inspect its current contents, and finish or
-cancel the browse.
+Accessibility can list a submenu with no items. Then Koine cannot tell an
+empty submenu from one that the application fills when it opens. So Koine
+reports such a submenu as not yet known, never as an empty complete list. An
+explicit opening operation can put the submenu on screen. The client can then
+inspect its current contents, and finish or cancel the browse.
 
 Koine reports a menu that it cannot access, or does not support, as such. It
 does not silently present that menu as complete. This reporting rule does not

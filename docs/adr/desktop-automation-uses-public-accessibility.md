@@ -117,6 +117,20 @@ desktops of every display in the order that SkyLight reports, and skips
 full-screen Spaces. The probe had one display, so if macOS numbers desktops
 another way, the front app can receive Control and the digit.
 
+The menus provider reads the menu bar of an app with public Accessibility
+alone, and it presses an item with the public action `AXPress`. A press posts
+no event and needs no posting access. Modaliser reads no menu bar, so no
+private mechanism exists to port. The
+[menu probe](../verification/app-menus-vm.md) found that a held menu element
+names a place in its menu, not an item. When the app replaced an Open Recent
+entry, the held element answered with the title of the replacement.
+
+So before a press, Koine reads the held element again and compares its title
+and shortcut with the read that the client used. Koine accepts two limits. An
+item with the same title and shortcut at the same place passes the check. The
+app can also change the menu between the check and the press. The
+[app menus spec](../specs/app-menus.md#limits-of-a-press) states both.
+
 Koine accepts wrong-process or wrong-window data and effects during process or
 window reuse. It also accepts stale or misattributed notifications, and
 mistaken withdrawal of live references or remembered windows. Koine does not

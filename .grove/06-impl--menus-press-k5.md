@@ -39,3 +39,17 @@ Serve the two press operations in the menus provider, with L and G tests.
 
 - No test on the host presses an item. The G safety rule of the root brief
   applies.
+- "Presses" in `docs/specs/app-menus.md` fixes the order of the checks. The
+  refusal of the Koine process comes before the search for a held element.
+- The agreed G safety cases include an item with a submenu. A held item comes
+  only from a read, and the root brief keeps reads of real apps off the host.
+  A test may be unable to hold such an item without GUI work on the host.
+  Then ask Antony before the agreed seam changes. The running log of `menu-bar-k3` holds this
+  risk.
+- Bring these documents to the served state:
+  - `docs/specs/app-menus.md`: "Presses" and the status.
+  - `docs/specs/workflow-providers.md`: the menu invocation row, the row of the
+    Apple menu press, and the presses of the trace row "Application menu bar".
+  - `README.md` and `docs/client-guide.md`: the two presses, the outcomes, and
+    the focus of a window before a press on a disabled item.
+  - The composed design file and the profile.

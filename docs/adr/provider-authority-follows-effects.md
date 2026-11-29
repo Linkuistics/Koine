@@ -66,7 +66,20 @@ behaviour. It would also defeat independent grants. The requirements record
 Antony's acceptance of that reaction limit.
 
 Bounded Space switching of the system deliberately selects a desktop effect,
-so it requires both input control and desktop control. Pointer-button
+so it requires both input control and desktop control. A press on an item of
+the Apple menu follows the same rule. Its items act on the whole Mac, such as
+Sleep, Restart and Shut Down, and not on the reaction of one application. So
+it is a menus operation of its own that requires menus control and desktop
+control. The press of an application item keeps menus control alone.
+
+Koine fixes the grants of each operation before it runs, so the two presses
+are two operations. A read of the Apple menu needs menus read, as any menu
+does. The menus read disclosure states that its Recent Items submenu can name
+recent applications and documents. The menus control and desktop control
+disclosures both state that the two grants together press the items of the
+Apple menu. The [app menus spec](../specs/app-menus.md) designs this boundary.
+
+Pointer-button
 synthesis is input wherever Koine exposes it. Pointer movement without held
 buttons and system-media events stay desktop effects. The admitting field of an
 interaction includes every cleanup mechanism in its static set. So revocation
@@ -90,6 +103,16 @@ app input, because he wants every application available under the
 capabilities. The grant disclosures state that reach instead. Koine still
 refuses itself, because a chord or a menu action in its Settings window could
 approve a grant.
+
+**The Apple menu under menus control alone** would let any menus grant put the
+Mac to sleep, restart it or shut it down. A grant for the menus of
+applications would then reach the actions of the whole Mac. Antony rejected it
+in the plan of Koine 0.8.0.
+
+**The Apple menu owned by desktop** would give every existing desktop grant
+those actions on upgrade. It would also need a new desktop release with a menu
+reader of its own. Antony rejected it in the same plan. A real need to press
+the Apple menu without menus authority would reopen this choice.
 
 **Provider boundaries alone, with no additional requirements**, fail when one
 operation crosses effect boundaries. A launch can activate an application, and

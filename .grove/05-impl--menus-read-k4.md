@@ -41,3 +41,20 @@ disclosures. Add L and G tests.
 
 - No test on the host reads or presses the menus of a real app. The root brief
   keeps that work in VMs, and the G safety rule applies.
+- The contract is `docs/specs/app-menus.md`, and the design files are
+  `docs/design/menus-schema.graphql` and `docs/design/menus-operations.graphql`.
+  The served schema holds the capture and read definitions of the design word
+  for word. `menus-press-k5` adds the press definitions.
+- Bring these documents to the served state:
+  - `docs/specs/app-menus.md`: the status, "Targets" and "Reads".
+  - `docs/specs/machine.md`: the served text under "Capability disclosures",
+    and the enabled menus slot under "Reserved identities".
+  - `docs/specs/workflow-providers.md`: the menu hierarchy row, the reads of
+    the trace row "Application menu bar", and "Grant disclosure".
+  - `README.md`: a paragraph on the menus provider and its reads.
+  - `docs/client-guide.md`: a section on target capture and the two reads.
+  - The composed design file
+    `docs/design/desktop-input-menus-workspace-schema-extension-host.graphql`
+    and the profile `core-desktop-input-menus-workspace-extension-host`.
+- The served disclosure text in `CapabilityDisclosures` matches the machine
+  contract word for word, the addition to `desktop:control` included.
