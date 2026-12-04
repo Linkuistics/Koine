@@ -16,6 +16,9 @@ either root. The record shows these results:
 In each refusal, the released host keeps its bundled desktop 1.0.2 and
 workspace 1.0.2 selected, and it offers no input capability.
 
+The driver now runs these cases with input 1.1.0. The record of that run is
+[held-interactions-compatibility.md](held-interactions-compatibility.md).
+
 The contract is "Reserved identities" in [the machine contract](../specs/machine.md).
 A reserved-only catalogue entry cannot load from either root. The record of
 desktop 1.0.2 is

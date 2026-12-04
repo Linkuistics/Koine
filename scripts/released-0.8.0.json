@@ -1,0 +1,8 @@
+{
+  "release": "1.0.2",
+  "schemaVersion": "1.0.2",
+  "signingIdentifier": "dev.antony.Koine.provider.workspace",
+  "tag": "v0.8.0",
+  "commit": "ea0ef61e626e7896b7a2910074d0a3e515708eaf",
+  "directory": "released-0.8.0"
+}

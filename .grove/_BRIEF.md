@@ -81,11 +81,14 @@ one scope. Their positions encode their dependencies.
    review.
 4. `hold-lifecycle` (impl): framework minor 2 and the end on a revocation. It
    adds L, G and N tests. It needs 3.
-5. `held-interactions-acceptance` (impl): the N check, the VM run and the
-   scheduled test on Antony's Mac. It needs 3, 4 and any review.
-6. `release-0-9-0` (impl): the version, notarisation, the release checks on the
+5. `held-interactions-acceptance` (impl): the N pairs. It needs 3, 4 and any
+   review.
+6. `held-interactions-vm` (impl): the VM run of the V cases. It needs 3 and 4.
+7. `held-interactions-host` (impl): the scheduled test on Antony's Mac. It
+   needs 3 and 4.
+8. `release-0-9-0` (impl): the version, notarisation, the release checks on the
    notarised build, publishing and the issues. Antony approves each public
-   step. It needs 5.
+   step. It needs 5, 6 and 7.
 
 ## Pointers
 

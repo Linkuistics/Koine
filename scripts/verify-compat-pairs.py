@@ -21,10 +21,12 @@ under this tree's host, held to its profile, and under the released Koine 0.4.1 
 approved per-user update over their bundled desktop 1.0.0 and 1.0.1. Each released host refuses it before it loads,
 naming desktop-disclosures-v2. docs/verification/desktop-pointer-media-compatibility.md records a run.
 
-The input pairs (docs/verification/app-input-compatibility.md) put this tree's input 1.0.0 under this tree's host,
-held to the Koine 0.7.0 profile, and under the released Koine 0.6.0, whose sealed catalogue keeps input reserved-only.
-That release refuses it before it loads: its headless host refuses the bundle inside its sealed root as unexpected,
-and its signed selection host refuses the approved per-user bundle as reserved-only.
+The input pairs (docs/verification/held-interactions-compatibility.md) put this tree's input 1.1.0 under this tree's
+host, held to the Koine 0.9.0 profile, and under the released Koine 0.8.0, whose host supplies framework 1.1. That
+release refuses it before it loads, bundled in place of its input 1.0.0 and as an approved per-user update over it,
+naming framework 1.2. The released Koine 0.6.0, whose sealed catalogue keeps input reserved-only, refuses it too: its
+headless host refuses the bundle inside its sealed root as unexpected, and its signed selection host refuses the
+approved per-user bundle as reserved-only (docs/verification/app-input-compatibility.md).
 
 The menus pairs (docs/verification/app-menus-compatibility.md) put this tree's menus 1.0.0 under this tree's host,
 held to the Koine 0.8.0 profile, and under the released Koine 0.7.0, whose sealed catalogue keeps menus reserved-only.
@@ -672,7 +674,8 @@ def desktop_refused(name, plugin, host_revision, bundled, per_user, expected_row
 
 # --- The input pairs -----------------------------------------------------------------------------------------
 #
-# This tree's input 1.0.0 is Koine's first input provider. The released Koine 0.6.0 seals a catalogue that keeps
+# This tree's input 1.1.0 holds modifier keys, and it needs framework 1.2 with grant-bound-lifetimes-v1 and
+# input-disclosures-v1. Koine's first input provider was 1.0.0. The released Koine 0.6.0 seals a catalogue that keeps
 # input reserved-only (docs/specs/machine.md, "Reserved identities"), so it cannot load an input bundle from either
 # root. Its headless host builds its catalogue from the approval records beside its bundled root, as its own
 # application seals desktop and workspace: an input bundle there with no record is a bundle that catalogue does not
@@ -683,6 +686,7 @@ RELEASED_060 = "released-0.6.0"
 INPUT_IMAGE = "libInputProvider.dylib"
 INPUT_READ = '{ inputTarget(process: { pid: 999999, startedAt: "2001-01-01T00:00:00.000000Z" }) { ref } }'
 DESKTOP_READ = '{ desktopApplication(process: { pid: 999999, startedAt: "2001-01-01T00:00:00.000000Z" }) { ref } }'
+HOLD_TYPE = '{ __type(name: "InputHoldReceipt") { name } }'
 
 
 def released_060_bundled():
@@ -707,21 +711,23 @@ def with_input(root, approved):
     return root
 
 
-def input_pair(name, conformance, profile="core-desktop-input-workspace-extension-host.json"):
-    """This tree's desktop 1.0.2, input 1.0.0 and workspace 1.0.2, bundled as the Koine 0.7.0 application bundles
-    them, in this tree's host. The served schema and the candidates are held to the 0.7.0 profile with the same two
-    red controls as desktop_pair, the input read answers, and the host mapped the input image from its staging."""
-    case = Case(name, "input 1.0.0, this tree's, sealed as the application seals it", "newer")
-    bundled = with_input(compose(newer_desktop(), newer_workspace()), approved=True)
+def input_pair(name, conformance, profile="core-desktop-input-menus-workspace-extension-host.json"):
+    """This tree's desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2, bundled as the Koine 0.9.0
+    application bundles them, in this tree's host. The served schema and the candidates are held to the 0.9.0
+    profile with the same two red controls as desktop_pair, the input read answers, the hold types are served, and
+    the host mapped the input image from its staging."""
+    case = Case(name, "input 1.1.0, this tree's, sealed as the application seals it", "newer")
+    bundled = with_menus(with_input(compose(newer_desktop(), newer_workspace()), approved=True), approved=True)
     empty = tempfile.mkdtemp(prefix="koine-compat-empty-")
     host = Host("newer", empty, bundled=bundled)
     try:
         _, candidates = host.post(CANDIDATES)
         served = candidates["data"]["koineManagement"]["providers"]
-        case.check("desktop 1.0.2, input 1.0.0 and workspace 1.0.2 are each ACTIVE, BUNDLED and SELECTED",
+        case.check("desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2 are each ACTIVE, BUNDLED and SELECTED",
                    rows_of(served) == sorted([
                        ("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
-                       ("input", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("input", "1.1.0", "1.1.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("menus", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
                        ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)]), rows_of(served))
         koine = host.data_of("{ koine { schemaDigest availableCapabilities } }")["koine"]
         case.check("both input capabilities are offered", {"input:read", "input:control"} <= set(
@@ -730,6 +736,9 @@ def input_pair(name, conformance, profile="core-desktop-input-workspace-extensio
         case.check("the input read answers: an absent process is null without an error",
                    absent[0] == 200 and absent[1].get("data") == {"inputTarget": None} and not absent[1].get("errors"),
                    absent)
+        hold = host.post(HOLD_TYPE)
+        case.check("the hold types of input 1.1.0 are served: InputHoldReceipt is in the schema",
+                   hold[0] == 200 and hold[1].get("data") == {"__type": {"name": "InputHoldReceipt"}}, hold)
         mapped = mapped_images(host, INPUT_IMAGE)
         case.check("the host mapped exactly one input image, from its staging, with the sealed bundle's bytes",
                    len(mapped) == 1 and "/ProviderStaging/" in mapped[0]
@@ -751,7 +760,7 @@ def input_pair(name, conformance, profile="core-desktop-input-workspace-extensio
         run = subprocess.run(
             [conformance, "--introspection", capture, "--profile", profile, "--providers", providers_path,
              "--served-digest", koine["schemaDigest"]], capture_output=True, text=True)
-        case.check("the served schema is the Koine 0.7.0 contract and the candidate run is the profile's pin: no "
+        case.check("the served schema is the Koine 0.9.0 contract and the candidate run is the profile's pin: no "
                    "difference from the design SDL, and the served digest is that text's",
                    status == 200 and run.returncode == 0,
                    {"exit": run.returncode, "output": (run.stdout + run.stderr)[-400:]})
@@ -826,10 +835,10 @@ def input_refused_bundled():
     empty = tempfile.mkdtemp(prefix="koine-compat-empty-")
     host = Host(RELEASED_060, empty, bundled=bundled)
     return input_refused(
-        "this tree's input 1.0.0 in the sealed root, released Koine 0.6.0 host: refused before it loads",
-        "input 1.0.0, this tree's, sealed as the application seals it", host,
+        "this tree's input 1.1.0 in the sealed root, released Koine 0.6.0 host: refused before it loads",
+        "input 1.1.0, this tree's, sealed as the application seals it", host,
         [("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
-         ("input", "1.0.0", "1.0.0", "REJECTED", "BUNDLED", "NOT_SELECTED", "unexpected-bundled-candidate"),
+         ("input", "1.1.0", "1.1.0", "REJECTED", "BUNDLED", "NOT_SELECTED", "unexpected-bundled-candidate"),
          ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)],
         "unexpected-bundled-candidate", [bundled, empty])
 
@@ -840,11 +849,11 @@ def input_refused_per_user():
     per_user = with_input(tempfile.mkdtemp(prefix="koine-compat-peruser-"), approved=True)
     host = Host(RELEASED_060, per_user, executable=released_060_selection_host())
     return input_refused(
-        "the approved per-user input 1.0.0, released Koine 0.6.0 signed selection host with its sealed catalogue: "
+        "the approved per-user input 1.1.0, released Koine 0.6.0 signed selection host with its sealed catalogue: "
         "refused before it loads as reserved-only",
-        "input 1.0.0, this tree's, approved per user", host,
+        "input 1.1.0, this tree's, approved per user", host,
         [("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
-         ("input", "1.0.0", "1.0.0", "REJECTED", "PER_USER", "NOT_SELECTED", "reserved-only"),
+         ("input", "1.1.0", "1.1.0", "REJECTED", "PER_USER", "NOT_SELECTED", "reserved-only"),
          ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)],
         "reserved-only", [per_user])
 
@@ -898,8 +907,8 @@ def with_menus(root, approved):
 
 
 def menus_pair(name, conformance, profile="core-desktop-input-menus-workspace-extension-host.json"):
-    """This tree's desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2, bundled as the Koine 0.8.0
-    application bundles them, in this tree's host. The served schema and the candidates are held to the 0.8.0
+    """This tree's desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2, bundled as the Koine 0.9.0
+    application bundles them, in this tree's host. The served schema and the candidates are held to the 0.9.0
     profile with the same two red controls as input_pair, the menus read answers, and the host mapped the menus
     image from its staging."""
     case = Case(name, "menus 1.0.0, this tree's, sealed as the application seals it", "newer")
@@ -909,10 +918,10 @@ def menus_pair(name, conformance, profile="core-desktop-input-menus-workspace-ex
     try:
         _, candidates = host.post(CANDIDATES)
         served = candidates["data"]["koineManagement"]["providers"]
-        case.check("desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2 are each ACTIVE, BUNDLED and SELECTED",
+        case.check("desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2 are each ACTIVE, BUNDLED and SELECTED",
                    rows_of(served) == sorted([
                        ("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None),
-                       ("input", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
+                       ("input", "1.1.0", "1.1.0", "ACTIVE", "BUNDLED", "SELECTED", None),
                        ("menus", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None),
                        ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)]), rows_of(served))
         koine = host.data_of("{ koine { schemaDigest availableCapabilities } }")["koine"]
@@ -943,7 +952,7 @@ def menus_pair(name, conformance, profile="core-desktop-input-menus-workspace-ex
         run = subprocess.run(
             [conformance, "--introspection", capture, "--profile", profile, "--providers", providers_path,
              "--served-digest", koine["schemaDigest"]], capture_output=True, text=True)
-        case.check("the served schema is the Koine 0.8.0 contract and the candidate run is the profile's pin: no "
+        case.check("the served schema is the Koine 0.9.0 contract and the candidate run is the profile's pin: no "
                    "difference from the design SDL, and the served digest is that text's",
                    status == 200 and run.returncode == 0,
                    {"exit": run.returncode, "output": (run.stdout + run.stderr)[-400:]})
@@ -1058,6 +1067,103 @@ def menus_refused_per_user():
     case.check("the sealed catalogue is the shipped 0.7.0 catalogue with input reserved-only, and nothing else differs",
                sealed == expected and shipped["input"].get("bundle") == "Input.koineprovider",
                {"sealed": sealed, "expected": expected})
+    return case
+
+
+# --- The input pairs against the released Koine 0.8.0 -----------------------------------------------------------
+#
+# The released Koine 0.8.0 bundles input 1.0.0 and supplies framework 1.1, without grant-bound-lifetimes-v1 or
+# input-disclosures-v1. This tree's input 1.1.0 needs framework 1.2 and both features (docs/specs/app-input.md,
+# "Versions and composition"). The released loader checks the framework minor before the features, so it refuses the
+# bundle as framework-incompatible, naming 1.2, before it loads: bundled in place of its input 1.0.0, and as an
+# approved per-user update over it, where its input 1.0.0 stays selected. The per-user bundle states
+# first-party-selection-v1, as a published per-user update must, so the minor and not the selection rule refuses it.
+# docs/verification/held-interactions-compatibility.md records a run.
+
+RELEASED_080 = "released-0.8.0"
+INPUT_FRAMEWORK_REFUSAL = "requires provider framework 1.2 or later; this Koine supplies 1.1"
+
+
+def released_080_bundled(with_released_input):
+    """The sealed root of the released Koine 0.8.0: its Desktop 1.0.2 and Workspace 1.0.2 from
+    build-retained-workspace.sh and its Menus 1.0.0 from build-compat-pairs.sh, each with its record. With
+    `with_released_input`, its Input 1.0.0 too, so the root holds the four bundles of the 0.8.0 application."""
+    root = compose(os.path.join(PAIRS, RELEASED_080, "bundled"), os.path.join(PAIRS, RELEASED_080, "bundled"))
+    names = [("MenusProviders", "Menus")] + ([("InputProviders", "Input")] if with_released_input else [])
+    for directory, name in names:
+        source = os.path.join(PAIRS, RELEASED_080, directory)
+        shutil.copytree(os.path.join(source, name + ".koineprovider"), os.path.join(root, name + ".koineprovider"),
+                        symlinks=True)
+        shutil.copy(os.path.join(source, name.lower() + ".approval.json"),
+                    os.path.join(root, name.lower() + ".approval.json"))
+    return root
+
+
+def released_080_input():
+    return os.path.join(PAIRS, RELEASED_080, "InputProviders", "Input.koineprovider", INPUT_IMAGE)
+
+
+def input_per_user_variant():
+    return os.path.join(PAIRS, "newer", "input-per-user")
+
+
+def input_refused_080(name, plugin, bundled, per_user, expected_rows, served_input_images, kept_release=None):
+    """One released Koine 0.8.0 host over `bundled` (Contents/PlugIns) and `per_user` (a root with the per-user
+    bundle, or None). The candidate rows must be exactly `expected_rows`. The input 1.1.0 row must be INCOMPATIBLE with
+    a diagnostic that names framework 1.2. The input images that the host mapped must be exactly
+    `served_input_images` (SHA-256), each from its staging: the refused bundle is never loaded. The hold types that
+    input 1.1.0 adds must not be served. Where `kept_release` names the bundled input that stays selected, it must
+    still answer a read; otherwise no input capability is offered. The bundled desktop and menus still answer reads."""
+    case = Case(name, plugin, RELEASED_080)
+    per_user_root = per_user or tempfile.mkdtemp(prefix="koine-compat-empty-")
+    host = Host(RELEASED_080, per_user_root, bundled=bundled)
+    try:
+        providers = host.data_of(CANDIDATES)["koineManagement"]["providers"]
+        case.check("the candidate rows are exactly the ones this pair is pinned to",
+                   rows_of(providers) == sorted(expected_rows),
+                   {"served": rows_of(providers), "pinned": sorted(expected_rows)})
+        diagnostics = [p["diagnostic"] for p in providers
+                       if p["provider"] == "input" and p["version"] == "1.1.0" and p["state"] == "INCOMPATIBLE"]
+        case.check("the refused input 1.1.0 names the framework minor it needs and the one this Koine supplies",
+                   len(diagnostics) == 1 and diagnostics[0] is not None and INPUT_FRAMEWORK_REFUSAL in diagnostics[0],
+                   diagnostics)
+        images = [os.path.realpath(image) for image in host.ready["frameworkImages"]]
+        case.check("shared framework identity: one KoineProviderAPI image, the host's own",
+                   images == [framework_image(RELEASED_080)], images)
+        mapped = mapped_images(host, INPUT_IMAGE)
+        case.check("the input images the host mapped are exactly the served ones, each from the host's own staging "
+                   "(the refused input 1.1.0 was never loaded)" if served_input_images else
+                   "no input image is mapped: the refused bundle was never loaded",
+                   sorted(digest(path) for path in mapped) == sorted(served_input_images)
+                   and all("/ProviderStaging/" in path for path in mapped),
+                   {"mapped": [os.path.relpath(path, host.data) for path in mapped], "wanted": sorted(served_input_images)})
+        hold = host.post(HOLD_TYPE)
+        case.check("the hold types of input 1.1.0 are not served: InputHoldReceipt is not in the schema",
+                   hold[0] == 200 and hold[1].get("data") == {"__type": None}, hold)
+        koine = host.data_of("{ koine { availableCapabilities } }")["koine"]
+        if kept_release:
+            absent = host.post(INPUT_READ)
+            case.check(f"the selected input {kept_release} still serves: an absent process is null without an error",
+                       absent[0] == 200 and absent[1].get("data") == {"inputTarget": None}
+                       and not absent[1].get("errors"), absent)
+            case.check(f"both input capabilities of input {kept_release} are offered",
+                       {"input:read", "input:control"} <= set(koine["availableCapabilities"]),
+                       koine["availableCapabilities"])
+        else:
+            case.check("no input capability is offered",
+                       not any(c.startswith("input:") for c in koine["availableCapabilities"]),
+                       koine["availableCapabilities"])
+        for label, query, field in (("desktop 1.0.2", DESKTOP_READ, "desktopApplication"),
+                                    ("menus 1.0.0", MENUS_READ, "menusTarget")):
+            absent = host.post(query)
+            case.check(f"the bundled {label} still serves: an absent process is null without an error",
+                       absent[0] == 200 and absent[1].get("data") == {field: None} and not absent[1].get("errors"),
+                       absent)
+    finally:
+        _, code = host.stop()
+        shutil.rmtree(per_user_root, ignore_errors=True)
+        shutil.rmtree(bundled, ignore_errors=True)
+    case.check("the host stops cleanly", code == 0, code)
     return case
 
 
@@ -1444,6 +1550,18 @@ def main():
         PAIRS, RELEASED_070, "InputProviders", "Input.koineprovider", INPUT_IMAGE)
     subjects["released 0.7.0 workspace provider"] = os.path.join(
         PAIRS, RELEASED_070, "bundled", "Workspace.koineprovider", "libWorkspaceProvider.dylib")
+    subjects["newer input per-user variant"] = os.path.join(input_per_user_variant(), "Input.koineprovider", INPUT_IMAGE)
+    subjects["newer input per-user variant manifest"] = os.path.join(
+        input_per_user_variant(), "Input.koineprovider", "manifest.json")
+    subjects["released 0.8.0 host"] = host_binary(RELEASED_080)
+    subjects["released 0.8.0 framework"] = framework_image(RELEASED_080)
+    subjects["released 0.8.0 desktop provider"] = os.path.join(
+        PAIRS, RELEASED_080, "bundled", "Desktop.koineprovider", "libDesktopProvider.dylib")
+    subjects["released 0.8.0 workspace provider"] = os.path.join(
+        PAIRS, RELEASED_080, "bundled", "Workspace.koineprovider", "libWorkspaceProvider.dylib")
+    subjects["released 0.8.0 input provider"] = released_080_input()
+    subjects["released 0.8.0 menus provider"] = os.path.join(
+        PAIRS, RELEASED_080, "MenusProviders", "Menus.koineprovider", MENUS_IMAGE)
     subjects["released 0.6.0 desktop provider"] = os.path.join(
         released_060_bundled(), "Desktop.koineprovider", "libDesktopProvider.dylib")
     subjects["released 0.6.0 workspace provider"] = os.path.join(
@@ -1572,10 +1690,28 @@ def main():
                         [D102_USER_REFUSED, D101_KEPT, W102_050], [released_050_desktop], kept_release="1.0.1"),
     ]
 
-    # --- The input pairs: this tree's input 1.0.0 loads in this tree's host, and the released Koine 0.6.0 refuses
-    # it before it loads, in its sealed root and as an approved per-user update ---
+    # --- The input pairs: this tree's input 1.1.0 loads in this tree's host, and the released Koine 0.8.0 and 0.6.0
+    # refuse it before it loads, in the sealed root and as an approved per-user update ---
+    released_080_input_image = digest(subjects["released 0.8.0 input provider"])
+    I110_REFUSED = ("input", "1.1.0", "1.1.0", "INCOMPATIBLE", "BUNDLED", "NOT_SELECTED", "framework-incompatible")
+    I110_USER_REFUSED = ("input", "1.1.0", "1.1.0", "INCOMPATIBLE", "PER_USER", "NOT_SELECTED", "framework-incompatible")
+    I_SLOT_UNAVAILABLE = ("input", "unknown", "unknown", "REJECTED", None, "UNAVAILABLE", "no-eligible-candidate")
+    I100_KEPT = ("input", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", "selected-with-refusals")
+    D102_080 = ("desktop", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)
+    M100_080 = ("menus", "1.0.0", "1.0.0", "ACTIVE", "BUNDLED", "SELECTED", None)
+    W102_080 = ("workspace", "1.0.2", "1.0.2", "ACTIVE", "BUNDLED", "SELECTED", None)
     cases += [
-        input_pair("this tree's input 1.0.0 bundled, newer host: the new bundle loads in the new host", conformance),
+        input_pair("this tree's input 1.1.0 bundled, newer host: the new bundle loads in the new host", conformance),
+        input_refused_080("this tree's input 1.1.0 bundled, released Koine 0.8.0 host: refused before it loads",
+                          "input 1.1.0, this tree's, sealed as the application seals it",
+                          with_input(released_080_bundled(with_released_input=False), approved=True), None,
+                          [D102_080, I110_REFUSED, I_SLOT_UNAVAILABLE, M100_080, W102_080], []),
+        input_refused_080("the approved per-user input 1.1.0 over the bundled 1.0.0, released Koine 0.8.0 host: "
+                          "refused before it loads, and input 1.0.0 stays selected",
+                          "input 1.1.0 stating first-party-selection-v1, approved per user",
+                          released_080_bundled(with_released_input=True), only(input_per_user_variant(), "Input"),
+                          [D102_080, I110_USER_REFUSED, I100_KEPT, M100_080, W102_080], [released_080_input_image],
+                          kept_release="1.0.0"),
         input_refused_bundled(),
         input_refused_per_user(),
     ]

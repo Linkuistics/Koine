@@ -31,9 +31,16 @@
 #             released Koine 0.5.0 host, under released-0.5.0, refuses both for the
 #             same reason, and the same variant is a per-user update over its bundled
 #             desktop 1.0.1.
-#   input     the newer tree's input provider (release/schema 1.0.0) is in
+#   input     the newer tree's input provider (release/schema 1.1.0) is in
 #             newer/products/InputProviders, sealed and approved as the application
-#             seals it. Its old side is the released Koine 0.6.0, under released-0.6.0,
+#             seals it. It needs framework 1.2. The same source stating
+#             first-party-selection-v1 is newer/input-per-user: an approved per-user
+#             update over the bundled input 1.0.0 of the released Koine 0.8.0. That
+#             host, under released-0.8.0, supplies framework 1.1, so it refuses both
+#             before load. Its own input 1.0.0 and menus 1.0.0 are built here into
+#             released-0.8.0/InputProviders and released-0.8.0/MenusProviders, so its
+#             sealed root holds the four bundles of the 0.8.0 application. An older
+#             side is the released Koine 0.6.0, under released-0.6.0,
 #             whose sealed catalogue keeps input reserved-only. That tree's own scripts
 #             build its selection host as its "production" host, around that catalogue
 #             and its own bundled Desktop 1.0.2 and Workspace 1.0.2, in
@@ -84,6 +91,10 @@ mkdir -p "${PAIRS}"
 }
 [ -f "${PAIRS}/released-0.7.0/retained.json" ] || {
     echo "Error: ${PAIRS}/released-0.7.0/retained.json does not exist. Run: task compat:released-0.7.0" >&2
+    exit 1
+}
+[ -f "${PAIRS}/released-0.8.0/retained.json" ] || {
+    echo "Error: ${PAIRS}/released-0.8.0/retained.json does not exist. Run: task compat:released-0.8.0" >&2
     exit 1
 }
 
@@ -240,6 +251,25 @@ unset FIXTURE_GRANT_BOUND
     Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
 )
 
+# This tree's input 1.1.0 stating first-party-selection-v1, as a per-user update of the bundled input 1.0.0
+# that the released Koine 0.8.0 ships. Only the copy's descriptor and manifest change.
+(
+    cd "${PAIRS}/newer/src"
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "${WORK}"' EXIT
+    # shellcheck source=scripts/first-party-update-lib.sh
+    source scripts/first-party-update-lib.sh
+    PRODUCTS="$(cd "${PAIRS}/newer/products" && pwd -P)"
+    rm -rf "${PAIRS}/newer/input-per-user"
+    VARIANT_TREE="$(tree variant)"
+    state_feature_in_input "${VARIANT_TREE}"
+    VARIANT="$("${VARIANT_TREE}/Providers/InputProvider/build.sh" "${PRODUCTS}/PackageFrameworks" "${WORK}/variant")"
+    edit "${VARIANT}" "m['requiredFeatures'] = m['requiredFeatures'] + ['${FEATURE}']"
+    mkdir -p "${PAIRS}/newer/input-per-user"
+    cp -R "${VARIANT}" "${PAIRS}/newer/input-per-user/"
+    Fixtures/FixtureProvider/seal.sh "${PAIRS}/newer/input-per-user/Input.koineprovider" >&2
+)
+
 # The menus provider of the newer tree, in the same way.
 (
     cd "${PAIRS}/newer/src"
@@ -296,6 +326,19 @@ unset FIXTURE_GRANT_BOUND
     rm -rf "${PAIRS}/released-0.7.0/selection-hosts"
     scripts/build-selection-hosts.py "$(swift build -c "${CONFIGURATION}" --show-bin-path)" "${FRAMEWORK}" \
         "${CASES}" "${PAIRS}/released-0.7.0/selection-hosts" production >&2
+)
+
+# The input and menus providers of the released Koine 0.8.0, by that tree's own build definitions against its own
+# framework, sealed and approved as its application seals them. With the Desktop 1.0.2 and Workspace 1.0.2 of
+# build-retained-workspace.sh, the sealed root then holds the four bundles of the 0.8.0 application.
+(
+    cd "${PAIRS}/released-0.8.0/src"
+    PRODUCTS="$(cd "${PAIRS}/released-0.8.0/products" && pwd -P)"
+    rm -rf "${PAIRS}/released-0.8.0/InputProviders" "${PAIRS}/released-0.8.0/MenusProviders"
+    BUNDLE="$(Providers/InputProvider/build.sh "${PRODUCTS}/PackageFrameworks" "${PAIRS}/released-0.8.0/InputProviders")"
+    Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
+    BUNDLE="$(Providers/MenusProvider/build.sh "${PRODUCTS}/PackageFrameworks" "${PAIRS}/released-0.8.0/MenusProviders")"
+    Fixtures/FixtureProvider/seal.sh "${BUNDLE}" >&2
 )
 
 echo "${PAIRS}"

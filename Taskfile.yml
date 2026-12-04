@@ -2721,7 +2721,7 @@ tasks:
       - scripts/vm-verify-conformance.sh
 
   compat:
-    desc: Build and run the binary compatibility pairs (independently built old/new hosts and providers, the workspace 1.0.0, 1.0.1 and 1.0.2 pairs among them, the released 0.3.0 host refusing 1.0.2 before it loads) and repeat the retained workspace subjects against the released 1.0.1
+    desc: Build and run the binary compatibility pairs (independently built old/new hosts and providers, the workspace 1.0.0, 1.0.1 and 1.0.2 pairs among them, the released 0.3.0 host refusing 1.0.2 before it loads, and the released 0.8.0 host refusing input 1.1.0 before it loads) and repeat the retained workspace subjects against the released 1.0.1
     cmds:
       - task: compat:build
       - task: compat:verify
@@ -2733,7 +2733,7 @@ tasks:
       - scripts/build-baseline-host.sh {{.CONFIGURATION | default "debug"}}
 
   compat:build:
-    desc: Build the retained workspace 1.0.0 (compat:workspace-baseline), the released Koine 0.3.0 with its workspace 1.0.1 (compat:workspace-release) and the released baseline (compat:baseline), then this tree's newer revision in a separate tree under .build/compat - its host, fixtures, workspace 1.0.2 as shipped and the same source stating first-party-selection-v1 as a per-user update - and the later fixtures (CONFIGURATION=debug|release)
+    desc: Build the retained workspace 1.0.0 (compat:workspace-baseline), the released Koine 0.3.0 with its workspace 1.0.1 (compat:workspace-release) and the released baseline (compat:baseline), then this tree's newer revision in a separate tree under .build/compat - its host, fixtures, workspace 1.0.2 as shipped and the same source stating first-party-selection-v1 as a per-user update, and input 1.1.0 with its per-user variant - and the later fixtures (CONFIGURATION=debug|release)
     cmds:
       - task: compat:workspace-baseline
       - task: compat:workspace-release
@@ -2741,6 +2741,7 @@ tasks:
       - task: compat:released-0.5.0
       - task: compat:released-0.6.0
       - task: compat:released-0.7.0
+      - task: compat:released-0.8.0
       - scripts/build-compat-pairs.sh {{.CONFIGURATION | default "debug"}}
 
   compat:verify:
@@ -2782,6 +2783,11 @@ tasks:
     desc: Build the released Koine 0.7.0 (the revision scripts/released-0.7.0.json pins, tag v0.7.0), never from this working tree, in a tree of its own under .build/compat/<configuration>/released-0.7.0 - its host, framework and desktop provider, and its sealed, approved Desktop 1.0.2 and Workspace 1.0.2 bundles kept apart in bundled/ with a record of their digests; compat:build adds its input 1.0.0 and its selection host. The released host whose sealed catalogue keeps menus reserved-only, so it refuses this tree's menus 1.0.0 before load (CONFIGURATION=debug|release)
     cmds:
       - scripts/build-retained-workspace.sh {{.CONFIGURATION | default "debug"}} scripts/released-0.7.0.json
+
+  compat:released-0.8.0:
+    desc: Build the released Koine 0.8.0 (the revision scripts/released-0.8.0.json pins, tag v0.8.0), never from this working tree, in a tree of its own under .build/compat/<configuration>/released-0.8.0 - its host, framework and desktop provider, and its sealed, approved Desktop 1.0.2 and Workspace 1.0.2 bundles kept apart in bundled/ with a record of their digests; compat:build adds its input 1.0.0 and menus 1.0.0. The released host of framework 1.1, which refuses this tree's input 1.1.0 before load, bundled and as an approved per-user update (CONFIGURATION=debug|release)
+    cmds:
+      - scripts/build-retained-workspace.sh {{.CONFIGURATION | default "debug"}} scripts/released-0.8.0.json
 
   compat:workspace-baseline-verify:
     desc: Hold the retained workspace 1.0.0 bundle to what it shipped with - its pinned identity and SDL, the 1.0.0 profile served by that revision's own host bundling it, and that revision's workspace suites (logic, composition, installations, schema and catalogue conformance, and the short-path N subjects loading the bundle) - each first seen red against a mutated copy (CONFIGURATION=debug|release; needs compat:workspace-baseline)

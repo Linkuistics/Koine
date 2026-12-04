@@ -2,7 +2,7 @@
 # The few steps that turn this tree's first-party provider source into a bundle that
 # states `first-party-selection-v1`, as every newly published first-party update must:
 # sourced by scripts/build-selection-real.sh (the selection acceptance's real updates)
-# and scripts/build-compat-pairs.sh (the per-user 1.0.1 workspace variant). The product
+# and scripts/build-compat-pairs.sh (the per-user workspace, desktop and input variants). The product
 # source is never edited: each step works on a copy, and a substitution that changes
 # nothing is an error. The caller sets WORK (a scratch directory) and runs from the
 # root of the tree whose Providers/ it copies.
@@ -61,4 +61,14 @@ state_feature_in_desktop() {
     substitute "$1/Providers/DesktopProvider/Sources/DesktopProvider.swift" \
         'requiredFeatures: [desktopDisclosuresFeature]' \
         "requiredFeatures: [desktopDisclosuresFeature, \"${FEATURE}\"]"
+}
+
+# state_feature_in_input <tree>: the descriptor of the input provider in <tree>
+# requires the feature beside the ones it already requires.
+state_feature_in_input() {
+    substitute "$1/Providers/InputProvider/Sources/InputProvider.swift" \
+        'inputDisclosuresFeature,
+            ]' \
+        "inputDisclosuresFeature, \"${FEATURE}\",
+            ]"
 }

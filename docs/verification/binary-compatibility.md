@@ -253,6 +253,11 @@ input 1.1.0 as `ACTIVE`, and the released 0.6.0 host still refuses it before
 load. But the pinned rows and the pinned profile differ. The acceptance of held
 interactions owns the input pairs.
 
+That acceptance moved the input pairs to input 1.1.0 and the Koine 0.9.0
+profile, and it added the released 0.8.0 host. Its run passed 57 cases with no
+failed check
+([held-interactions-compatibility.md](held-interactions-compatibility.md)).
+
 The two `additional-capabilities-v1` pairs
 that this run named "built against 1.1" were built against 1.2. The driver now
 names them so.

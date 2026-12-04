@@ -9,6 +9,7 @@
 #   scripts/released-0.5.0.json             workspace 1.0.2, as the released Koine 0.5.0 shipped it
 #   scripts/released-0.6.0.json             workspace 1.0.2, as the released Koine 0.6.0 shipped it
 #   scripts/released-0.7.0.json             workspace 1.0.2, as the released Koine 0.7.0 shipped it
+#   scripts/released-0.8.0.json             workspace 1.0.2, as the released Koine 0.8.0 shipped it
 # The second revision is also the released 0.3.0 host: its host, framework and desktop
 # provider are what the new workspace bundle is shown to be refused by. The third is
 # the released 0.4.1 host, which refuses this tree's desktop 1.0.2 before load. The
@@ -16,7 +17,8 @@
 # its own desktop 1.0.1 selected. The fifth is the released 0.6.0 host, whose sealed
 # catalogue keeps input reserved-only, so it refuses this tree's input 1.0.0 before load.
 # The sixth is the released 0.7.0 host, whose sealed catalogue keeps menus
-# reserved-only, so it refuses this tree's menus 1.0.0 before load.
+# reserved-only, so it refuses this tree's menus 1.0.0 before load. The seventh is the
+# released 0.8.0 host of framework 1.1, which refuses this tree's input 1.1.0 before load.
 #
 # The pinned revision's files are extracted into a tree of their own with a build
 # directory of their own, and built there by that revision's own scripts, as

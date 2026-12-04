@@ -936,7 +936,9 @@ Held interactions use the same seams, as Antony agreed in `plan-k1`:
   session route. Antony sets the time and approves the exact actions.
 
 The L and G seams pass for the hold operations and for the four ends that the
-input provider sees itself. The revocation end, its notice and the framework
+input provider sees itself. The N seam passes: the new host loads input 1.1.0,
+and the released 0.8.0 host refuses it before load
+([record](../verification/held-interactions-compatibility.md)). The revocation end, its notice and the framework
 cases come with framework minor 2.
 [InteractionLifecycleTests](../../Tests/InputProviderLogicTests/InteractionLifecycleTests.swift)
 hold the hold reference, the limit of 256 ends, the bound and the front rule.
