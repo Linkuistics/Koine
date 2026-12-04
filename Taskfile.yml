@@ -2632,6 +2632,15 @@ tasks:
       - shfmt -d -i 4 scripts/vm-verify-app-menus.sh scripts/vm-app-menus-accept-guest.sh
       - scripts/vm-verify-app-menus.sh
 
+  app:vm-verify-held-interactions:
+    desc: The V seam of held interactions (Koine 0.9.0, input 1.1.0), in ONE clone of the prepared launcher image (task launchers:prepare), on the signed bundle - the input disclosures with the reach of a hold in the create-grant view, the request view and the grant list before and after a restart; in Zed on the process route, Start opening the tab switcher, Step moving the highlight, Confirm switching the tab and Cancel leaving it unchanged; on the process route and then on the session route with Zed in front, a change of the front app, the inactivity bound, a revocation and an orderly quit each ending the hold as a cancel, with the tab unchanged and a later call reporting the end; the hold witness reading both keyboard states without Control after each end and Control during each session hold; the key witness in front recording no key at the change of the front app on the process route and only the release of Control on the session route; a process hold on Zed in the background recorded; and no permission dialog (docs/verification/held-interactions-vm.md; never on the host). Exit 3 means Zed did not open its switcher on the process route (stop and ask Antony)
+    cmds:
+      - bash -n scripts/vm-verify-held-interactions.sh scripts/vm-held-interactions-guest.sh
+      - shellcheck -x scripts/vm-verify-held-interactions.sh scripts/vm-held-interactions-guest.sh
+      - shfmt -d -i 4 scripts/vm-verify-held-interactions.sh scripts/vm-held-interactions-guest.sh
+      - python3 -m py_compile scripts/vm-verify-app-input-client.py
+      - scripts/vm-verify-held-interactions.sh
+
   app:vm-verify-latency:
     desc: Measure, in a clean TestAnyware macOS VM on the signed bundle, warm query-to-choices and selection-to-focus latency in the keyboard workflow - a rotation of switches between two same-titled Finder windows and a TextEdit document, each starting from an asserted window and following real keystrokes in it - and print the observed distribution as a report, never a target
     cmds:

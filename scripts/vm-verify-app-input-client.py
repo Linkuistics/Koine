@@ -10,11 +10,24 @@ usage: vm-verify-app-input-client.py <credential file> <operations file> front
        vm-verify-app-input-client.py <credential file> <operations file> switch <number>
        vm-verify-app-input-client.py <credential file> <operations file> disclosures
        vm-verify-app-input-client.py <credential file> <operations file> grants
+       vm-verify-app-input-client.py <credential file> <operations file> revoke <grant id>
+       vm-verify-app-input-client.py <credential file> <operations file> start <reference> process|session
+       vm-verify-app-input-client.py <credential file> <operations file> step <hold> next|previous
+       vm-verify-app-input-client.py <credential file> <operations file> renew|confirm|cancel <hold>
+       vm-verify-app-input-client.py <credential file> <operations file> renew-loop <hold> <stop file> <log file>
 A chord is modifiers and one key joined by "+", as Modaliser's configuration names
-them: cmd+shift+t, cmd+alt+l, cmd+shift+., ctrl+2. The last two cases are
-management reads under a koine:manage grant, outside the operations file.
+them: cmd+shift+t, cmd+alt+l, cmd+shift+., ctrl+2. The cases disclosures, grants
+and revoke are management operations under a koine:manage grant, outside the
+operations file.
+
+The hold cases send the operations of Dia's recent-tab walk, which hold Control,
+send Tab and name Escape. Zed's tab switcher takes the same keys. So a process
+start sends OpenZedTabSwitcher, and a session start sends OpenRecentTabs.
+renew-loop is a client whose user reads the list: it renews the hold every two
+seconds until the stop file exists, a renewal reports another outcome, or a call
+fails. It appends each answer to the log file as one JSON line.
 """
-import json, os, sys, urllib.request
+import json, os, sys, time, urllib.request
 
 MODIFIERS = {"ctrl": "CONTROL", "shift": "SHIFT", "alt": "OPTION", "cmd": "COMMAND"}
 PUNCTUATION = {".": "PERIOD", ",": "COMMA", "/": "SLASH", "-": "MINUS", "=": "EQUAL", ";": "SEMICOLON",
@@ -61,6 +74,28 @@ def ask(credential, query, variables):
 
 DISCLOSURES = "{ koineManagement { capabilityDisclosures { capability disclosure } } }"
 GRANTS = "{ koineManagement { grants { grantId clientLabel capabilities state } } }"
+REVOKE = "mutation Revoke($grantId: ID!) { koineRevokeGrant(grantId: $grantId) { grantId clientLabel state } }"
+HOLD_CALLS = {"renew": "KeepRecentTabsOpen", "confirm": "ChooseRecentTab", "cancel": "LeaveRecentTabs"}
+
+
+def renew_loop(credential, operations, hold, stop, log):
+    """Renews the hold every two seconds, as a client whose user reads the list."""
+    query = operation(operations, "KeepRecentTabsOpen")
+    with open(log, "a") as out:
+        while not os.path.exists(stop):
+            try:
+                response = ask(credential, query, {"hold": hold})
+            except Exception as error:  # a refused or closed connection ends the loop
+                out.write(json.dumps({"time": time.time(), "error": str(error)}) + "\n")
+                return
+            out.write(json.dumps({"time": time.time(), "response": response}) + "\n")
+            out.flush()
+            if ((response.get("data") or {}).get("inputRenewHold") or {}).get("outcome") != "RENEWED":
+                return
+            for _ in range(10):
+                if os.path.exists(stop):
+                    return
+                time.sleep(0.2)
 
 
 def main():
@@ -76,6 +111,21 @@ def main():
     elif case in ("disclosures", "grants"):
         query = DISCLOSURES if case == "disclosures" else GRANTS
         print(json.dumps({"case": case, "variables": {}, "response": ask(credential, query, {})}))
+        return
+    elif case == "revoke":
+        variables = {"grantId": rest[0]}
+        print(json.dumps({"case": case, "variables": variables, "response": ask(credential, REVOKE, variables)}))
+        return
+    elif case == "start":
+        name = {"process": "OpenZedTabSwitcher", "session": "OpenRecentTabs"}[rest[1]]
+        variables = {"target": rest[0]}
+    elif case == "step":
+        name = {"next": "NextRecentTab", "previous": "PreviousRecentTab"}[rest[1]]
+        variables = {"hold": rest[0]}
+    elif case in HOLD_CALLS:
+        name, variables = HOLD_CALLS[case], {"hold": rest[0]}
+    elif case == "renew-loop":
+        renew_loop(credential, operations, rest[0], rest[1], rest[2])
         return
     else:
         raise SystemExit("unknown case %s" % case)

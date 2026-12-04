@@ -940,6 +940,10 @@ input provider sees itself. The N seam passes: the new host loads input 1.1.0,
 and the released 0.8.0 host refuses it before load
 ([record](../verification/held-interactions-compatibility.md)). The revocation end, its notice and the framework
 cases come with framework minor 2.
+
+The V seam passes in Zed on both routes
+([record](../verification/held-interactions-vm.md)).
+
 [InteractionLifecycleTests](../../Tests/InputProviderLogicTests/InteractionLifecycleTests.swift)
 hold the hold reference, the limit of 256 ends, the bound and the front rule.
 [HoldTests](../../Tests/InputProviderLogicTests/HoldTests.swift) hold the
