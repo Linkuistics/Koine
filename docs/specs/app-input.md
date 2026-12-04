@@ -1,11 +1,15 @@
 # App input
 
-**This design delivers app input in Koine 0.7.0. This tree serves target
-capture, chords and Space switching.** App input is
-the first input provider, release 1.0.0 with schema 1.0.0. It captures a target
-app, and it sends one chord to that app, in front or in the background. It also
-switches between the desktops of Mission Control. The design is
-in the [input design](../design/input-schema.graphql), with
+**This design delivered app input in Koine 0.7.0, and it adds held
+interactions in Koine 0.9.0. This tree serves target capture, chords and Space
+switching. It does not serve holds yet.**
+
+App input is the first input provider. Release 1.0.0 with schema 1.0.0
+captures a target app, and it sends one chord to that app, in front or in the
+background. It also switches between the desktops of Mission Control. Release
+1.1.0 with schema 1.1.0 adds holds. A hold keeps modifier keys down in a target
+app across several client calls, and Koine owns its cleanup. The design is in the
+[input design](../design/input-schema.graphql), with
 [example operations](../design/input-operations.graphql), and
 `task design:app-input-check` checks both.
 
@@ -14,7 +18,9 @@ and the capability disclosures. The
 [workflow providers spec](workflow-providers.md#authority-allocation) allocates
 the authority of every workflow effect. This spec owns the input surface. The
 [app input views](../design/app-input/index.html#discussion) draw its two flows
-and its two routes.
+and its two routes. The
+[held interactions views](../design/held-interactions/index.html#discussion)
+draw the routes and the lifecycle of a hold.
 
 ## Problem
 
@@ -29,6 +35,12 @@ whichever app is in front when macOS reads it. So a chord can reach another
 app than the one that Modaliser checked. Antony ruled that a chord must reach
 only its target. He also wants Koine to stand in for the computer use of an
 LLM harness, which controls windows that are not in front.
+
+Modaliser's Dia screen also has a group "Recent Tabs". It holds Control and
+sends Tab, so that Dia shows its list of recent tabs. Its keys step through the
+list. Return releases Control, and Dia switches to the highlighted tab. Escape
+sends Escape to Dia and then releases Control, so Dia keeps its tab. A client
+needs that walk, and Koine must clean up a hold that the client leaves.
 
 ## Solution
 
@@ -47,6 +59,17 @@ shortcut setting and the Mission Control desktops. It refuses each case where
 these reads show that the chord would reach the front app instead. The
 [limits of Space switching](#limits-of-space-switching) name the cases that the
 reads cannot show.
+
+<!-- tc: depart synonym-rotation because "Confirm" names the operation that ends a hold, and "check" names a test before a post -->
+A client starts a hold under `input:control`, steps it, and ends it with
+Confirm or Cancel. Every chord of a hold goes into the event stream of the
+target. On the process route, the held modifiers go there too. On the session
+route, Koine posts the press and the release of the held modifiers at the HID
+event tap. Dia needs that route, because it reads the session keyboard state.
+
+Koine ends a hold as a cancel in four cases. Another app comes to the front, or
+10 seconds pass without a call. The user revokes the grant, or Koine quits.
+The section [Holds](#holds) explains each case.
 
 Each refusal that sends nothing is an outcome of the receipt, as
 `POINTER_BUTTON_HELD` is for the pointer nudge. A provider error carries a
@@ -239,6 +262,324 @@ process sees the chord, whichever process created that tap.
 - **The receipt says only that Koine sent the chord.** It does not say what
   the app did.
 
+## Holds
+
+A hold keeps one or more modifier keys down in one input target across
+several client calls. Dia's recent-tab walk is the first consumer.
+
+In that walk, the client holds Control and sends Tab, and Dia shows its list
+of recent tabs. Each Tab or Shift-Tab moves the highlight. When Control goes up, Dia switches to the
+highlighted tab. Koine owns the hold and its cleanup. The client owns the
+walk: its keys, its overlay and its labels.
+
+The [held interactions views](../design/held-interactions/index.html#discussion)
+draw the routes, the lifecycle and the grant binding.
+
+### The operations
+
+Five operations act on a hold. Each needs `input:control`, and each returns an
+`InputHoldReceipt`.
+
+| Operation | What Koine sends |
+| --- | --- |
+| `inputStartHold(target:, modifiers:, opening:, cancel:, route:)` | The press of each held modifier, then the opening chord. |
+| `inputStepHold(hold:, chord:)` | One chord, with the held modifiers down. |
+| `inputRenewHold(hold:)` | Nothing. It renews the inactivity bound. |
+| `inputConfirmHold(hold:)` | The release of each held modifier. |
+| `inputCancelHold(hold:)` | The cancel chord, then the release of each held modifier. |
+
+The client names the held modifiers and the chords. So the operations serve
+any app that acts on the release of a modifier. A chord of a hold is an
+`InputChord`, a key with the modifiers that the chord adds to the held
+modifiers. For Dia, Start holds Control, sends Tab and names Escape as the
+cancel chord. A step is Tab, or Tab with Shift added.
+
+Start names the cancel chord, so Koine knows its cleanup when it admits the
+hold. The cleanup needs no authority beyond `input:control`, which Start
+already needs.
+
+### The routes
+
+Each app receives its key events in its own event stream. macOS also keeps the
+session keyboard state, which records the modifiers that are down for the whole
+login session. An app can take the state of a modifier from either source.
+
+The [hold probe](../verification/hold-probe.md) tested both apps of the walk.
+Zed takes the state of Control from the events in its own stream. Route A, the
+route of a chord, held Control in Zed and committed a tab in 10 of 10 walks.
+Dia takes the state of Control from the session keyboard state. Under route A,
+each Control-Tab switched the tab at once, and Dia showed no list. The same
+walk posted at the HID event tap showed the list and committed on the release.
+
+Then the [session-route walks](../verification/hold-probe.md#the-session-route-walks)
+held Control at the HID event tap and sent every step to Dia by route A. Dia
+showed its list, moved the highlight and committed on the release.
+
+So a hold has two routes, and the client names one at Start with
+`InputHoldRoute`. Antony chose this design on 2026-12-05.
+
+| Event | `PROCESS` route | `SESSION` route |
+| --- | --- | --- |
+| Press and release of a held modifier | Into the event stream of the target, with `CGEventPostToPid` | At the HID event tap |
+| Each chord: the opening chord, a step and the cancel chord | Into the event stream of the target, with `CGEventPostToPid` | Into the event stream of the target, with `CGEventPostToPid` |
+
+On the process route, no event of a hold reaches another app, and the session
+keyboard state does not change. The target can be in front or in the
+background.
+
+On the session route, the HID event tap delivers each press and release to the
+front app. The session keyboard state records the held modifiers until the
+hold ends. So every app sees them as down, and the keys and clicks of the user
+carry them. A click becomes a Control-click, for example. No chord of a hold
+goes to the HID event tap, so no chord reaches another app on either route.
+
+A session hold needs the target in front. Otherwise the held modifier would act
+on the front app instead of the target. So Start refuses a session hold on a
+target in the background with `TARGET_NOT_FRONT`. Koine reads the front app in
+the same turn of the main thread as the posts, as a Space switch does.
+
+### The events of a hold
+
+Koine builds the events of a hold as Modaliser's `KeystrokeEmitter` builds
+them, in the order Control, Shift, Option and Command:
+
+1. **The press.** A key-down event for each held modifier. Each event carries
+   the flags of the held modifiers that are down so far.
+2. **A chord.** The opening chord, a step and the cancel chord each have the
+   same events. A key-down event comes first for each modifier that the chord
+   adds and the hold does not hold. Next come a key-down and a key-up event for
+   the key. Both carry the flags of the held and the added modifiers. Then a key-up
+   event comes for each added modifier, in the reverse order. Each modifier
+   event carries the flags of the modifiers that are down after it. The held
+   modifiers stay down.
+3. **The release.** A key-up event for each held modifier, in the reverse
+   order. Each event carries the flags of the held modifiers that are still
+   down.
+
+Each event comes from an event source with the combined session state, as a
+chord does. Koine puts no tag in the events.
+
+### The hold reference
+
+A hold reference has the form `koine://input/hold/<run>/<serial>`. The run is a
+random identifier that Koine draws when it starts. The serial counts the holds
+of that run from 1. A client passes the reference unchanged.
+
+A hold reference is a bearer reference under `input:control`, as an input
+reference is. A client with `input:control` that holds it can act on the hold.
+Koine keeps at most one open hold. Koine keeps the end of the latest 256 holds
+of its run.
+
+Koine resolves a hold reference in this order:
+
+1. A malformed or wrong-kind reference raises `unavailable`.
+2. A reference of another run is a hold that ended when Koine stopped. The
+   outcome is `ENDED`, with the reason `KOINE_STOPPED` and the cleanup
+   `UNCONFIRMED`. Koine cannot tell an orderly stop from a crash.
+3. A serial of this run that Koine no longer keeps, or never issued, raises
+   `unavailable`.
+4. A hold that ended gives the outcome `ENDED` with its end.
+5. Otherwise the hold is open.
+
+### Starting a hold
+
+The provider acts in this order:
+
+1. An empty list of held modifiers is an invalid argument. Koine attempts
+   nothing.
+2. Without Accessibility consent or without posting access, it reports
+   `os-permission` and sends nothing.
+3. It resolves the target as a chord does. A malformed or wrong-kind
+   reference, an ended process or a process with another start instant raises
+   `unavailable`.
+4. When the target is Koine, the outcome is `PROTECTED_TARGET`.
+5. When macOS does not report the process as an app, it raises `unavailable`.
+6. When a hold is open, the outcome is `HOLD_OPEN`.
+7. When the grant of the request has ended, Koine records the new hold as
+   ended with `GRANT_REVOKED`. The outcome is `ENDED`, and Koine sends nothing.
+8. On the session route, when the target is not the front app, the outcome is
+   `TARGET_NOT_FRONT`.
+9. It creates every event of the press and the opening chord. When macOS does
+   not create one, it reports `failed` and sends nothing.
+10. It opens the hold and starts the inactivity bound. It records whether the
+    target is the front app. Then it posts the press and the opening chord in
+    order, with no test between the events. The outcome is `STARTED`.
+
+Steps 2 to 10 run in one turn of the main thread. Every refusal comes before
+the first event. After `PROTECTED_TARGET`, `HOLD_OPEN` and `TARGET_NOT_FRONT`,
+the receipt holds no hold reference.
+
+### A call on an open hold
+
+Step, Renew, Confirm and Cancel act in this order:
+
+1. Without Accessibility consent or without posting access, the call reports
+   `os-permission`. Koine sends nothing, and the hold stays as it was.
+2. It resolves the hold reference. An ended hold gives `ENDED` with its end,
+   and Koine sends nothing.
+3. It resolves the target again by its process identifier and its start instant. When
+   the process has ended, Koine ends the hold with `TARGET_ENDED`, and the
+   outcome is `ENDED`.
+4. It reads the front app. When the target is in front, Koine records that the
+   target has been in front. When another app is in front after that, Koine
+   ends the hold with `FRONT_APP_CHANGED`, and the outcome is `ENDED`.
+5. It creates every event of the call. When macOS does not create one, it
+   reports `failed`, sends nothing and keeps the hold open.
+6. It posts the events in order, with no test between them. The outcome is
+   `STEPPED`, `RENEWED`, `CONFIRMED` or `CANCELLED`.
+
+A step and a renewal renew the inactivity bound. A call that reports
+`os-permission` or `failed` does not renew it. Confirm and Cancel end the hold
+with the reasons `CONFIRMED` and `CANCELLED`, and their receipts hold the end.
+
+Each call runs in one turn of the main thread, and so does each end that Koine
+chooses. So an end never interleaves with the events of a call.
+
+### How Koine ends a hold
+
+Koine ends an open hold in five cases that the client did not choose. Four of
+them end the hold as a cancel, so no cleanup of Koine commits a tab. An app can
+still act on its own loss of the front, as Dia does.
+
+| End | How Koine learns of it | What Koine sends |
+| --- | --- | --- |
+| `FRONT_APP_CHANGED` | `NSWorkspace.didActivateApplicationNotification` names another app, after the target has been in front. A call reads the front app too. | The cancel chord, then the release |
+| `INACTIVE` | A timer on the main thread passes 10 seconds after the last Start, Step or Renew. | The cancel chord, then the release |
+| `GRANT_REVOKED` | The host calls `grantEnded(_:)` with the scope of the grant that started the hold. | The cancel chord, then the release |
+| `KOINE_STOPPED` | The host calls `Provider.stop()` when Koine quits in order. | The cancel chord, then the release |
+| `TARGET_ENDED` | `NSWorkspace.didTerminateApplicationNotification` names the target. A call resolves the target again too. | On the session route, the release. Otherwise nothing. |
+
+The cancel chord always goes into the event stream of the target, so no Escape
+reaches a newly active app. On the session route, the release goes to the HID
+event tap, so the new front app can receive it. The
+[requirements](../requirements/modaliser-workflows.md#requirement-bound-abandoned-interactions-and-clean-up-owned-effects)
+allow that release of the modifiers that Koine holds, and nothing more.
+
+The front case applies only after the target has been in front. So a process
+hold on a target in the background ends by the other cases. If a client
+activates its own app to show an overlay, Koine ends the hold. Koine never
+brings the target to the front.
+
+Each end records its cleanup:
+
+- `SENT`: Koine posted every event of the end. `CGEventPostToPid` and the post
+  at the HID event tap report no result, so Koine cannot see whether the app
+  received them.
+- `UNCONFIRMED`: Koine could not post every event of the end, or it cannot
+  know whether it did. Koine still posts each event of the release that it can
+  create. It lacks the posting access, for example, or macOS does not create
+  an event.
+
+A later call on the hold reports `ENDED`, the reason and the cleanup.
+
+### The inactivity bound
+
+The inactivity bound is 10 seconds after the last Start, Step or Renew. It
+covers a client that crashes or disconnects, because Koine cannot see either.
+A client whose user reads the list without a step calls Renew within each 10
+seconds. So the bound measures whether the client still acts, not how fast the
+user reads.
+
+The bound is short because a session hold keeps a modifier down for the whole
+session. In the probe, the steps of a walk were 3 and 5 seconds apart. The
+descriptions of Start, Step and Renew state the bound.
+
+### The grant binding
+
+The input provider sees three of the four ends of the lifecycle itself. It
+cannot see a revocation, because a `ResolutionRequest` carries no grant and the
+host tells a provider nothing about one. So the provider framework adds two
+members in minor 2, under the host feature `grant-bound-lifetimes-v1`:
+
+- `ResolutionRequest.grantScope` is an opaque string for the grant that
+  admitted the request. The host draws one random scope for each grant when the
+  grant first makes a request in a run. It is not the identifier of the grant,
+  and it confers no authority. A request of a principal without a grant has an
+  empty scope. Every control field of a provider needs a grant, so every hold
+  has a scope.
+- `Provider.grantEnded(_ grantScope: String) async` tells a provider that the
+  grant of that scope ended. After the store commits a revocation, the host
+  calls it once on each started provider. The framework gives it a default
+  that does nothing, so a provider built for minor 1 works unchanged.
+
+The input provider records the scope with each hold. On the notice, it ends the
+open hold of that scope with `GRANT_REVOKED`. It keeps the ended scopes for its
+run, so a Start of that grant that was already running sends nothing. The host
+refuses each later request of a revoked grant before dispatch, as it does now.
+
+The lifecycle logic itself lives in the input provider, as one source module.
+The menus provider can compile that module under its own module name for
+context menus. The
+[workflow providers spec](workflow-providers.md#targets-and-authority) allows
+such private helpers.
+
+The framework keeps no lifecycle logic, because its interface is a permanent
+promise. The cleanup of each provider is also its own: a cancel chord for
+input, and a native dismissal for menus. The
+[interaction lifecycle decision](../adr/providers-own-interaction-lifecycles.md)
+records this placement and the alternatives.
+
+### The hold logic and its seam
+
+The lifecycle is a pure state machine in the logic module of the input
+provider. It takes the current hold and one event as plain values. The events
+are a client call, a change of the front app, a time, a revocation notice, an
+orderly stop and an ended target. It returns the next hold, the receipt and
+the posts to make. Each post names its events and its route.
+
+The native part of the provider owns every effect and every source of change.
+It reads the consent, resolves targets, observes `NSWorkspace`, runs the timer
+and posts the events. It feeds each event to the logic in one turn of the main
+thread, and then it makes the posts that the logic returned. That boundary is
+the seam of the L tests. A test feeds plain events, with a test clock, and it
+compares the posts and the receipts. So no L test posts an event, and no L test
+waits for a real timer.
+
+### Recovery after a crash
+
+An abrupt crash of Koine can leave a modifier down. On the process route, only
+the event stream of the target holds it. On the session route, the session
+keyboard state holds it, so every app sees it until the user presses and
+releases that key.
+
+The recovery is the same for both routes:
+
+1. Press Escape in the target app. The app closes its list without a commit.
+2. Press and release each held modifier, such as Control.
+
+Koine keeps the state of a hold in memory only, so a restart replays nothing.
+After a restart, a call with an older hold reference reports `ENDED` with
+`KOINE_STOPPED` and `UNCONFIRMED`. The descriptions of Start and of
+`UNCONFIRMED` state the recovery.
+
+### Limits of a hold
+
+- **A session hold reaches the whole session.** The keys and clicks of the user
+  carry the held modifiers in every app until the hold ends. A click becomes a
+  Control-click, for example.
+- **An app can act on its own loss of the front.** Dia commits the highlighted
+  tab when another app comes to the front during a walk, before Koine learns
+  of the change. The cancel chord then reaches Dia after its list has closed,
+  so the Escape can stop a page load. Zed keeps its switcher open in the
+  background, and the cancel chord keeps its tab.
+- **The race of a session hold.** The front app can change between the read of
+  the front app and the post of the press. Then another app receives a lone press of the
+  modifier. Koine ends the hold when the activation notice arrives.
+- **The front app lags.** AppKit learns of a change of the front app from the
+  activation notices of macOS. So an end on a change of the front app comes
+  after the change.
+- **A release of a session hold clears the modifier for the session.** The
+  user can hold the same modifier key at that moment. The session keyboard
+  state can then show it as up until the user presses it again.
+- **The process route serves only an app that follows its own events.** In
+  Zed, a mouse event or an activation before the opening chord clears the held
+  Control, as the probe found.
+- **One open hold.** A second Start reports `HOLD_OPEN` until the first hold
+  ends.
+- **A reused process identifier.** The limit of a chord applies to each post of
+  a hold.
+- **The receipt says only what Koine sent.** It does not say what the app did.
+
 ## Space switching
 
 `inputSwitchSpace(number:)` switches to Mission Control desktop 1 to 9. It
@@ -354,6 +695,7 @@ before it calls the operation.
 | `inputFrontTarget`, `inputTarget` and every field of `InputTarget` | `input:read` |
 | `inputSendKeystroke` and every field of `InputKeystrokeReceipt` | `input:control` |
 | `inputSwitchSpace` and every field of `InputSpaceSwitchReceipt` | `input:control` and the additional requirement `desktop:control` |
+| `inputStartHold`, `inputStepHold`, `inputRenewHold`, `inputConfirmHold`, `inputCancelHold`, and every field of `InputHoldReceipt` and `InputHoldEnd` | `input:control` |
 
 Read does not imply control, and control does not imply read. A client that
 holds a reference can send a chord with `input:control` alone. A capability
@@ -364,13 +706,13 @@ requirement.
 The [additional capability rules](machine.md#additional-capability-requirements)
 make the desktop provider an owner of the input contribution. If the desktop
 provider is not admitted, the missing-owner cascade removes the whole input
-contribution, the chords included.
+contribution, the chords and the holds included.
 
-A chord and a Space switch post events under the Accessibility consent of
-Koine, as the media keys do. The probe established that `CGEventPostToPid`
-needs posting access, as the post at the HID event tap does. So both
-operations check `AXIsProcessTrusted` and `CGPreflightPostEventAccess` before
-any other step.
+A chord, a hold and a Space switch post events under the Accessibility
+consent of Koine, as the media keys do. The probe established that `CGEventPostToPid`
+needs posting access, as the post at the HID event tap does. So every
+operation that posts checks `AXIsProcessTrusted` and
+`CGPreflightPostEventAccess` before any other step.
 
 Neither check asks for consent, and no operation calls
 `CGRequestPostEventAccess`. So no new permission dialog appears. The error
@@ -379,12 +721,17 @@ The target capture needs no consent.
 
 | Condition | Result |
 | --- | --- |
-| A capture without `input:read`, a chord without `input:control`, or a Space switch without both control capabilities | `permission`, `capability`. Koine refuses before any effect. |
+| A capture without `input:read`, a chord or a hold operation without `input:control`, or a Space switch without both control capabilities | `permission`, `capability`. Koine refuses before any effect. |
 | An unknown key or modifier | GraphQL validation, or input coercion for a variable. No execution. |
 | A number outside 1 to 9 at a Space switch | An invalid argument at the field's path, with no `kind`. Koine attempts nothing. |
 | No Accessibility consent or no posting access | `permission`, `os-permission`, `accessibility`. Koine sent nothing. |
 | A malformed, wrong-kind or stale input reference, or a process that is not an app, at a chord | `unavailable`. Koine sent nothing. |
 | A target that is Koine | The outcome `PROTECTED_TARGET`, with no error. Koine sent nothing. |
+| An empty list of held modifiers at Start | An invalid argument at the field's path, with no `kind`. Koine attempts nothing. |
+| A malformed or wrong-kind hold reference, or a serial that Koine no longer keeps | `unavailable`. Koine sent nothing. |
+| A hold is open at Start, or a session hold on a target that is not in front | The outcome `HOLD_OPEN` or `TARGET_NOT_FRONT`, with no error. Koine sent nothing. |
+| A call on a hold that ended, a hold reference of an earlier run, or a Start of a grant that ended | The outcome `ENDED` with the end, with no error. Koine sent nothing. |
+| An end that Koine could not post in full | The reason of the end, with the cleanup `UNCONFIRMED`. |
 | The shortcut is off or absent, or it uses another key | The outcome `SHORTCUT_OFF` or `SHORTCUT_REMAPPED`, with no error. Koine posted nothing. |
 | The Mission Control desktop does not exist | The outcome `NO_SUCH_DESKTOP`, with no error. Koine posted nothing. |
 | Koine in front at a Space switch | The outcome `PROTECTED_FRONT_APP`, with no error. Koine posted nothing. |
@@ -392,32 +739,44 @@ The target capture needs no consent.
 | No front app, or an absent or non-app captured process, at a capture | Null, with no error. |
 
 The [provider authority decision](../adr/provider-authority-follows-effects.md)
-allocates application input and bounded Space switching to input. The
+allocates application input, holds and bounded Space switching to input. The
 [desktop automation decision](../adr/desktop-automation-uses-public-accessibility.md)
-covers the posting route, the shortcut read and the count of Mission Control desktops.
+covers the posting routes, the two routes of a hold, the shortcut read and the
+count of Mission Control desktops.
 
 ## Versions and composition
 
-- The application is 0.7.0. The input provider is release 1.0.0 with schema
-  1.0.0, bundle `Input.koineprovider` and signing identifier
-  `dev.antony.Koine.provider.input`. The sealed catalogue enables the input
-  slot with them.
-- The manifest names framework major 1 with minimum minor 1, and the required
-  feature `additional-capabilities-v1`.
-- Input requires no disclosure feature of the host. Every released host keeps
-  the input slot reserved-only, so it refuses an input bundle before load with
-  the reason `reserved-only`. A later input release that widens the reach adds a
-  disclosure feature, as the
+Koine 0.7.0 shipped input 1.0.0. Koine 0.9.0 ships input 1.1.0 with these
+versions:
+
+- The application is 0.9.0. The input provider is release 1.1.0 with schema
+  1.1.0, bundle `Input.koineprovider` and signing identifier
+  `dev.antony.Koine.provider.input`. Schema 1.1.0 adds the five hold operations
+  and their types, and it changes no definition of 1.0.0.
+- The provider framework is minor 2. It adds `ResolutionRequest.grantScope`
+  and `Provider.grantEnded(_:)`, as [the grant binding](#the-grant-binding)
+  states. Its host feature is `grant-bound-lifetimes-v1`, and the loader maps
+  that feature to minimum minor 2.
+- The input manifest names framework major 1 with minimum minor 2. It requires
+  `additional-capabilities-v1`, `grant-bound-lifetimes-v1` and
+  `input-disclosures-v1`.
+- `input-disclosures-v1` says that the native grant views and the management
+  catalogue of the host state the `input:control` text of Koine 0.9.0, with the
+  reach of a hold. The core advertises it beside its other features. The
   [host-feature decision](../adr/native-workspace-requires-disclosure-capable-host.md)
-  requires.
-- Desktop and workspace stay at release 1.0.2 with schema 1.0.2. The core
-  advertises no new host feature.
-- In canonical order, input composes between the desktop and workspace providers. The signed
-  application serves the conformance profile
-  `core-desktop-input-workspace-extension-host`. Its design is the
-  [composed schema](../design/desktop-input-workspace-schema-extension-host.graphql).
-  This tree composes target capture, chords and the Space switch there. A
-  test holds the served composition to that file.
+  requires such a feature for a wider disclosure.
+- The released 0.7.0 and 0.8.0 hosts lack both new features, and they supply
+  framework minor 1. So each refuses input 1.1.0 before load.
+- Desktop and workspace stay at release 1.0.2 with schema 1.0.2. Menus stays at
+  release 1.0.0 with schema 1.0.0. Each runs unchanged against framework minor
+  2, because the new `Provider` requirement has a default.
+- In canonical order, input composes between the desktop and menus providers.
+  The signed application serves the conformance profile
+  `core-desktop-input-menus-workspace-extension-host`, with input 1.1.0. The
+  implementation brings its
+  [composed schema](../design/desktop-input-menus-workspace-schema-extension-host.graphql)
+  and the profile to input 1.1.0. A test holds the served composition to that
+  file.
 
 The `input:read` and `input:control` disclosures are in the machine contract,
 under [capability disclosures](machine.md#capability-disclosures).
@@ -463,13 +822,54 @@ for a Space switch only where Koine refuses before it reads anything. Those
 cases are a grant without both control capabilities, a revoked grant and a
 number outside 1 to 9.
 
+Held interactions use the same seams, as Antony agreed in `plan-k1`:
+
+- **L.** `InputProviderLogicTests` feed plain values to the pure hold logic,
+  and nothing posts an event. They cover the events of Start, Step, Confirm and
+  Cancel in order, with the flags of each event and the route of each event.
+  They cover each end from plain inputs. The inputs are a change of the front
+  app, a test clock past the bound, a revocation notice, an orderly stop and an
+  ended target. Each of the first four ends is a cancel. A later call reports the end
+  and its reason, and a failed post gives `UNCONFIRMED`. They also cover the
+  hold reference, the run of a reference, the limit of 256 ends and the
+  refusals of Start.
+- **G.** `KoineServerTests` load the real input bundle and query it over
+  loopback. Read-only and desktop-only grants cannot start or drive a hold. A
+  denied or revoked grant refuses. The tests cover the descriptions, the served
+  disclosure and the refusal by a host without `input-disclosures-v1` or
+  `grant-bound-lifetimes-v1`. Tests with the fixture provider show that a
+  revocation and an orderly stop reach a provider.
+- **G safety.** A G test calls a hold operation only where Koine refuses before
+  it posts. A stale target and the Koine process are two such cases. No G test
+  holds a modifier in a real app.
+- **N.** The compatibility tasks run the signed input bundle against the new
+  host and the released 0.8.0 host. The new host loads it, and the 0.8.0 host
+  refuses it before load. The binary compatibility tests of the framework add
+  minor 2. An old host refuses a provider that needs it. A new host runs a
+  provider built for minor 1 unchanged.
+- **V.** One TestAnyware VM run with independent witnesses, on the signed
+  candidate. In Zed, on the process route, Start opens the tab switcher, Step
+  moves the highlight, Confirm switches the tab, and Cancel leaves the tab
+  unchanged. Each end that Koine chooses leaves the tab unchanged and the
+  session keyboard state clear. At the change of the front app, the key witness
+  records no key. The run reads the disclosure in the three grant views and
+  after a restart. It records how Zed behaves in the background.
+- **H.** The scheduled tests on Antony's Mac. At acceptance, the signed
+  candidate does one walk with Confirm and one with Cancel in Dia, on the
+  session route. Antony sets the time and approves the exact actions.
+
 ## Out of scope
 
-- Held keys, such as Dia's recent-tab walk, belong to held interactions.
+- A declared client presentation. A client that activates its own app to show
+  an overlay ends its hold. Issue 11 keeps the exception for later.
+- Held keys other than modifiers, and several open holds.
+- Context menus. They reuse the lifecycle of a hold.
 - Menu invocation, pointer buttons and typing a text string.
 - Pointer control of a window that is not in front. It is its own item in
   issue 11.
 - The screens of VS Code, and the chords of the iTerm and herdr libraries.
-- A post at the HID event tap for an app chord. Route A has no fallback.
+- A post at the HID event tap for an app chord, or for a chord of a hold.
+  Route A has no fallback. Only the press and the release of the held
+  modifiers of a session hold go to the HID event tap.
 - A Koine keyboard tap. Antony rejected it, because it would see every
   keystroke in the session.

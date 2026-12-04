@@ -19,10 +19,12 @@ his words, and this brief holds the result.
   chord. Step sends one chord with the held modifiers. Confirm releases the
   held modifiers. Cancel sends the cancel chord, and then it releases the
   modifiers. Target capture stays under input read.
-- **Route.** Every event of a hold goes into the event stream of the target
-  alone, with `CGEventPostToPid`, as the chords of Koine 0.7.0 do. A hold never
-  reaches another app, and the session keyboard state does not change. If the
-  probe finds that Dia does not follow its events, Antony chooses the route.
+- **Route.** The probe found that Dia reads the session keyboard state, so
+  Antony chose two routes on 2026-12-05. The client names one at Start. Every
+  chord of a hold goes into the event stream of the target alone, with
+  `CGEventPostToPid`, on both routes. On the process route, the press and the
+  release of the held modifiers go there too. On the session route, Koine
+  posts them at the HID event tap. A session hold needs the target in front.
 - **Lifecycle.** When the user did not choose the end, Koine ends an open hold
   as a cancel. It does so in four cases. The target stops being the front app,
   or the inactivity bound passes. The user revokes the grant that started the
@@ -72,13 +74,13 @@ one scope. Their positions encode their dependencies.
    the glossary terms and the versions. It chooses the inactivity bound, the
    renewal of a hold and the place of the lifecycle. It decides whether its
    design needs an adversarial review. It needs 1.
-3. `input-holds` (impl): the four operations in the input provider, with their
-   receipts. It ends a hold on a change of the front app. It also adds the
-   disclosure, the host feature, and L and G tests. It needs 2.
-4. `hold-lifecycle` (impl): the inactivity bound, the revocation and the
-   orderly stop. It includes the framework change if the design places the
-   lifecycle there. It adds L, G and N tests. It needs 3, unless the design
-   puts the framework part first.
+3. `input-holds` (impl): the five operations in the input provider on both
+   routes, with their receipts. It serves four ends: a change of the front
+   app, the inactivity bound, an ended target and an orderly stop. It also
+   adds the disclosure, the host feature, and L and G tests. It needs 2 and its
+   review.
+4. `hold-lifecycle` (impl): framework minor 2 and the end on a revocation. It
+   adds L, G and N tests. It needs 3.
 5. `held-interactions-acceptance` (impl): the N check, the VM run and the
    scheduled test on Antony's Mac. It needs 3, 4 and any review.
 6. `release-0-9-0` (impl): the version, notarisation, the release checks on the

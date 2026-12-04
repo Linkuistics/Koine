@@ -32,6 +32,14 @@ highlight, and switched tabs on the release. So Dia reads the event's flags for
 the action of the key, and a global keyboard state for the hold. Route A
 cannot hold Control in Dia.
 
+**The session route serves Dia.** The design leaf held-interactions-k3 chose
+two routes. On the session route, Control goes down and up at the HID event
+tap, and every chord goes to the target alone by route A. On 5 December, that
+walk opened Dia's list, moved the highlight and committed on the release.
+Escape to Dia alone before the release left the tab unchanged. When another
+app came to the front during the walk, Dia committed the highlighted tab
+itself.
+
 ## The probe
 
 `Fixtures/KeystrokeProbe` posts the parts of a hold as Modaliser's
@@ -231,12 +239,66 @@ that walk.
 The other walks, cancel, real-input and front-change, did not run. Each needs
 the recent-tab list open under route A, and Dia never opened it.
 
+## The session-route walks
+
+The design leaf held-interactions-k3 added four walks to the host script for
+the session route. Each walk posts the press and the release of Control at the
+HID event tap, while Dia is in front. It sends each chord to Dia alone with
+`CGEventPostToPid`, with the Control flag. The walks prove that Dia follows
+the steps of a session hold when they come by route A.
+
+```sh
+KOINE_HOST_PROBE=approved scripts/host-hold-probe.sh <walk>
+```
+
+1. **commit-session** holds Control and sends Tab. After 5 s it sends Tab,
+   and after 3 s more Shift-Tab. Then it releases Control.
+2. **cancel-session** holds Control and sends Tab twice, 3 s apart. Then it
+   sends Escape to Dia and releases Control.
+3. **front-change-session** holds Control and sends Tab. After 3 s, the key
+   witness comes to the front. After 2 s more, the walk sends Escape to Dia
+   alone and releases Control at the HID event tap. The walk fails when a
+   probe event other than the release of Control reaches the key witness.
+4. **release-session** sends Escape to Dia and releases Control at the HID
+   event tap, as the recovery after a failed walk.
+
+During each post, the hold witness requires Control in the session state. It
+also requires Dia in front, until the key witness comes to the front in walk 3.
+After each walk, neither keyboard state may hold Control. The exit trap of a
+session walk sends Escape to Dia alone and the release at the HID event tap.
+
+### Run of 5 December 2026
+
+The walks ran from 00:50 to 00:53 on macOS 27.2.1 (26B131), with Dia 1.60.1.
+Antony set the time with "now", and he approved the list of walks before they
+ran. Each walk read the consent of the terminal first, without a dialog. The
+transcript is [host-20261205.log](hold-probe/host-20261205.log).
+
+| Walk | Observation |
+| --- | --- |
+| consent | The terminal held Accessibility consent and posting access. Neither keyboard state held Control. No dialog appeared. |
+| commit-session | Both keyboard states held Control during each post, with Dia in front. After the release, neither held Control. The selected tab moved from index 32 to 31. Antony answered "yes" when asked whether the list opened and stayed open, whether the highlight moved, and whether Dia switched tabs. |
+| cancel-session | Both keyboard states held Control during each post, with Dia in front. After the release, neither held Control. The tab witness read no change. Antony answered "yes" when asked whether the list opened, whether the highlight moved, and whether the list closed on Escape without a switch. |
+| front-change-session | The key witness got one event from the probe: the release of Control, a flags-changed event with key code 59. After the release, neither keyboard state held Control. The selected tab moved from index 31 to 32, the highlighted recent tab. Antony: "the tab switched when the key witness came to the front". |
+
+So Dia acts on the steps of a session hold that come by route A. The release
+at the HID event tap commits, and Escape before the release cancels.
+
+Dia commits the highlighted tab itself when it loses the front with its list
+open. The commit came before the probe sent Escape, so no cleanup can prevent
+it. Zed behaves otherwise: in VM walk 6, its switcher stayed open in the
+background, and the Escape before the release kept the tab. So Koine keeps
+the cancel chord on a change of the front app, and the spec states Dia's
+commit as a limit.
+
 ## What the probe does not claim
 
 - The VM part proves route A for Zed 1.25.3 on macOS 27.0.1. It proves no
   other app and no other version.
 - The host part tests Dia 1.60.1 only, and only its recent-tab switcher. Dia
   may follow its own events for another hold.
+- The session-route walks ran once each. They test no real key or pointer
+  event during a session hold, and no app other than Dia.
 - The record does not show which state Dia reads for the hold. The session
   state, the HID system state and `[NSEvent modifierFlags]` each lack Control
   under route A.

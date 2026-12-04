@@ -88,8 +88,40 @@ input and menus.
 
 Antony rejected the alternative. It keeps the post at the HID event tap, and
 a Koine keyboard tap drops a chord that reaches the wrong app. That tap would
-see every keystroke in the session. Per-process posting has no fallback to the
-HID event tap.
+see every keystroke in the session. A chord has no fallback to the HID event
+tap.
+
+A hold keeps modifier keys down in a target across several client calls. Every
+chord of a hold goes by per-process posting too. The press and the release of
+the held modifiers take one of two routes, and the client names one at Start.
+On the process route, they go by per-process posting, so no event of the hold
+reaches another app. On the session route, Koine posts them at the HID event
+tap, as Modaliser posts its whole walk.
+
+The [hold probe](../verification/hold-probe.md) found why both routes exist.
+Zed takes the state of Control from the events in its own stream, so
+per-process posting holds Control in Zed. Dia takes it from the session
+keyboard state for its recent-tab list. Per-process posting never changes that
+state, so it cannot hold Control in Dia. Any route that serves Dia must change
+the state that every app reads. A later walk held Control at the HID event tap
+and sent every step to Dia by per-process posting, and Dia completed its walk.
+
+The session route has four costs. Every app sees the held modifiers, and the
+keys and clicks of the user carry them. If the front app changes between the
+read of the front app and the post, another app receives a lone press. A crash
+of Koine leaves the modifier down for the whole session until the user presses
+and releases it. The `input:control` disclosure states this reach.
+
+Koine limits the session route in three ways. A session hold needs the target
+in front, and Koine ends it when another app comes to the front. No chord goes
+to the HID event tap, so no chord reaches another app. Only the release of the
+held modifiers can reach a newly active app, as the requirements allow.
+
+Antony chose the two routes on 2026-12-05. He rejected the session route for
+every hold. Holds that work by per-process posting would then get a reach that
+they do not need, and no hold could run in the background. He also
+rejected per-process posting alone, because Dia's walk, the first consumer,
+would not work.
 
 `CGEventPostToPid` needs posting access, as the post at the HID event tap
 does. Without it, the probe's chord reached nothing, and macOS asked

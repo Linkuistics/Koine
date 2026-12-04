@@ -521,6 +521,51 @@ Prose cannot be verified faithfully, so that stays a publication rule: a provide
 that ships a set tests its own descriptions, and a client that needs the set reads
 `extensions.requiredCapabilities`, which is the mechanical statement of it.
 
+<!-- tc: on -->
+
+#### Grant-bound lifetimes
+
+**Extension — designed for framework minor 2 in Koine 0.9.0. This tree does
+not serve it yet.** A provider can own an interaction that outlives one
+request, such as a hold of the input provider. Such a provider must end the
+interaction when the user revokes the grant that started it. A provider of
+minor 1 cannot do that, because a request carries no grant and the host tells
+a provider nothing about a revocation. The
+[app input spec](app-input.md#the-grant-binding) designs the first consumer.
+
+Minor 2 adds two members to the framework:
+
+- `ResolutionRequest.grantScope` is an opaque string for the grant that
+  admitted the request. The host draws a random scope for each grant at the
+  first request of that grant in a run. The scope is not the identifier of the
+  grant, and it confers no authority. A request of a principal without a grant
+  has an empty scope.
+- `Provider.grantEnded(_ grantScope: String) async` tells a provider that the
+  grant of that scope ended. The framework gives it a default implementation
+  that does nothing.
+
+After the authority boundary commits a revocation, the host calls
+`grantEnded(_:)` once on each started provider, with the scope of that grant.
+The call follows the commit, so no action of that grant can start after it. An
+action that dispatch admitted before the commit can still be in flight. A
+provider that owns interactions keeps the ended scopes for its run, so that
+such an action opens no new interaction. The host makes no call for a grant
+that never made a request in the run, because no provider holds its scope.
+
+The feature is `grant-bound-lifetimes-v1`, and the loader maps it to minimum
+minor 2. A provider that relies on the notice declares it in its manifest and
+its descriptor. A host without the feature refuses that provider before load.
+A provider of minor 1 runs on a host of minor 2 unchanged, because the default
+of `grantEnded(_:)` serves it. Before release, independent old and new binary
+pairs prove both directions, as they do for `additional-capabilities-v1`.
+
+The lifetime of an interaction ends in other ways too. The provider sees those
+ends itself. An orderly quit reaches it through `Provider.stop()`, as before. The
+[interaction lifecycle decision](../adr/providers-own-interaction-lifecycles.md)
+records why the lifecycle stays in the provider.
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
+
 ### Mutation preflight and revocation
 
 Before any requested action begins, parse, validate and coerce the selected
@@ -1505,14 +1550,18 @@ in the verified plugin image. There is no C resolver table or unsafe cast of a
 Swift-mangled function symbol. Objective-C runtime lookup supplies only the
 macOS loader's class discovery; the provider interface itself is Swift.
 
+<!-- tc: on -->
+
 | Framework interface | Contract |
 |---|---|
-| `ProviderFactory` | Class factory that exposes the immutable descriptor and constructs one provider instance; loading/factory work must not perform client actions |
-| `ProviderDescriptor` | Resilient value holding schema, field registrations, resolver identifiers, authority requirements and required features |
-| `Provider` | Reference-type, Sendable protocol for start, resolve and stop; the host holds the instance for its active lifetime |
-| `ResolutionRequest` | Resilient Sendable value: request/resolver identity, coerced argument values and parent value |
-| `ResolutionResult` | Success with a framework-owned value or structured provider failure; no complete GraphQL response or host error path |
-| `ProviderValue` / `ProviderFailure` | Resilient Sendable domain values with public constructors/accessors; version-1 cases and meanings are fixed |
+| `ProviderFactory` | A class factory that exposes the immutable descriptor and makes one provider instance. Its loading and its factory work perform no client action. |
+| `ProviderDescriptor` | A resilient value that holds the schema, the field registrations, the resolver identifiers, the authority requirements and the required features. |
+| `Provider` | A reference-type, Sendable protocol for start, resolve and stop. The host holds the instance for its active lifetime. Minor 2 adds `grantEnded(_:)`, with a default that does nothing, as [grant-bound lifetimes](#grant-bound-lifetimes) states. |
+| `ResolutionRequest` | A resilient Sendable value with the request and resolver identity, the coerced argument values and the parent value. Minor 2 adds the opaque `grantScope`. |
+| `ResolutionResult` | A success with a framework-owned value, or a structured provider failure. It holds no complete GraphQL response and no host error path. |
+| `ProviderValue` / `ProviderFailure` | Resilient Sendable domain values with public constructors and accessors. The cases of version 1 and their meanings are fixed. |
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 `ProviderValue` is null, a boolean, an integer, a double, a string, a reference,
 a list or an object keyed by field name. The host checks each returned value
@@ -2147,6 +2196,21 @@ advertises no new feature. The two sentences are these:
 > without asking.
 
 <!-- tc: on -->
+
+Held interactions widen the `input:control` text in Koine 0.9.0, as the
+[app input spec](app-input.md#holds) designs them. This tree does not serve
+the new text yet. The host serves it in `CapabilityDisclosures`, and all three
+native grant views and management use it.
+
+Only with this text does the host
+advertise `input-disclosures-v1`, which input 1.1.0 requires. Koine revokes no
+existing grant and asks for no new authorisation. A grant from an earlier
+version gets the wider reach, and the text says so. The `input:read` text stays
+as in Koine 0.7.0.
+
+| Capability | Disclosure in Koine 0.9.0 |
+| --- | --- |
+| `input:control` | Sends a chord, one key with modifier keys such as Command-L, to a chosen app, in front or in the background. The app acts as if the user pressed the keys. So a chord sent to a terminal can type and run commands as the user. A chord can also make any app do what its keyboard shortcuts do, such as close a window or send a message. It can change a setting in System Settings, and it can answer a consent, password or security prompt of macOS. It types no text string. It can also hold modifier keys down in a chosen app across several steps, as for a list of recent tabs. A hold can reach the whole session. Then every app sees the keys as down, and the keys and clicks of the user carry them until the hold ends. Koine ends a hold when another app comes to the front, or after 10 seconds with no call from the client. It also ends a hold when this grant is revoked, and when Koine quits. If Koine crashes during a hold, press Escape in that app, and then press and release each held key. Koine never brings an app to the front, and it never sends a chord to itself. An app in the background can ignore a chord, act on a window behind other apps, or come to the front. No other app receives the chord. With desktop:control too, it switches to Mission Control desktop 1 to 9 by posting Control and the digit, as the keyboard does. It first checks that the shortcut is on and that the Mission Control desktop exists. The shortcut setting or the Mission Control desktops can change in the instant before macOS reads the chord. Then the front app can receive Control and the digit instead. The front app can also receive them when macOS has not applied a shortcut setting yet. It can receive them too when macOS numbers the desktops of several displays differently from Koine. A grant from an earlier Koine version that holds input:control gets this reach too. |
 
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 

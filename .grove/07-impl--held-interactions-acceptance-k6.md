@@ -14,14 +14,20 @@ VM run and the scheduled test on Antony's Mac.
 - `task compat:released-0.7.0` shows how the pairs build a released host from
   its tag.
 - The root brief holds the agreed V and H cases under its test seams. The
-  verification record of `hold-probe-k2` shows how Zed and Dia behave.
+  section "Test seams" of `docs/specs/app-input.md` states them for the two
+  routes. The VM run uses Zed on the process route. The host test uses Dia on
+  the session route.
+- `docs/verification/hold-probe.md` shows how Zed and Dia behave, with the
+  session-route walks of `held-interactions-k3`.
 
 ## Done when
 
 - The compatibility pairs pass. The new host loads the signed input bundle,
   and the released 0.8.0 host refuses it before load.
 - A new Taskfile task runs the V cases with independent witnesses, and one run
-  passes.
+  passes. It covers each end that Koine chooses and the key witness at a
+  change of the front app. It reads the disclosure in the three grant views
+  and after a restart.
 - Antony approved the procedure and the actions of the host test, and he set
   its time. The test ran at that time, and it passed.
 - A verification record holds the procedure, the evidence and what the runs

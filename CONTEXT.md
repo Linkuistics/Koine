@@ -211,8 +211,9 @@ Koine reads it as `NSWorkspace` reports it.
 _Avoid_: frontmost app, active app, focused app
 
 **Session keyboard state**: The modifier state that macOS keeps for the whole
-login session. Real key events carry it, and any app can read it. A **hold**
-does not change it.
+login session. Real key events carry it, and any app can read it. A hold on the
+**process route** does not change it. A hold on the **session route** records
+its held modifiers in it until the hold ends.
 _Avoid_: global modifier state, keyboard state (alone)
 
 **Input target**: One **process incarnation** that a **client** captured under
@@ -228,8 +229,45 @@ _Avoid_: shortcut (alone), hotkey, key combination
 
 **Hold**: One or more modifier keys that Koine keeps down in one **input
 target** across several client calls. It lasts until the client ends it, or
-until Koine ends it as a cancel.
+until Koine ends it as a cancel. A hold reference names it for its later calls.
 _Avoid_: latch, sticky keys, held chord
+
+**Process route**: The route of a **hold** that sends every event into the
+event stream of the **input target** with `CGEventPostToPid`. It leaves the
+**session keyboard state** unchanged, and the target can be in the background.
+It serves an app that follows the modifier events in its own event stream, such
+as Zed.
+_Avoid_: route A (for a hold), private hold
+
+**Session route**: The route of a **hold** that posts the press and the release
+of each held modifier at the HID event tap. Every **chord** of the hold still
+goes into the event stream of the target. The **session keyboard state** then
+holds the modifiers, so every app sees them. It serves an app that reads that
+state, such as Dia, and it needs the target as the **front app**.
+_Avoid_: HID route, global hold
+
+**Cancel chord**: The **chord** that a client names when it starts a **hold**.
+Koine sends it to the target before the release, to end the hold without a
+commit. For Dia, it is Escape.
+_Avoid_: abort key, escape chord
+
+**Inactivity bound**: The 10 seconds after the last Start, Step or Renew of a
+**hold**. When it passes, Koine ends the hold as a cancel. It covers a client
+that crashes or disconnects.
+_Avoid_: timeout (alone), idle limit, inactivity limit
+
+**Grant scope**: An opaque string for the **grant** that admitted a request.
+From provider framework minor 2, the host puts it in each request. A provider records
+it with an interaction, so that it can end the interaction when the host
+reports that the grant ended. It is not the identifier of the grant, and it
+confers no authority.
+_Avoid_: grant ID (for the scope), grant token
+
+**Unconfirmed cleanup**: The end of a **hold** when Koine could not post every
+event of the end, or cannot know whether it did. A held modifier can still be
+down. The recovery is Escape in the target app, then a press and release of each
+held modifier.
+_Avoid_: failed cancel, partial rollback
 
 **Protected target**: The Koine process, the one app that input refuses.
 Input sends it no **chord**, and a **Space switch** refuses while it is the

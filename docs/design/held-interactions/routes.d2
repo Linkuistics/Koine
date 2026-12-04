@@ -1,0 +1,26 @@
+# Labelled graph: where each event of a hold goes, by route. It omits the checks, which the lifecycle view and the spec state.
+direction: right
+classes: {
+  start: {style: {fill: "#25364B"; font-color: "#FFFFFF"; bold: true; stroke-width: 3}}
+  session: {style: {stroke: "#8A4B2A"; stroke-dash: 4; stroke-width: 2}}
+}
+Koine: "Start here · Koine\nruns one hold operation" {class: start}
+PerProcess: "CGEventPostToPid\naddressed to the target process"
+Target: "Event stream of the input target\nafter the session event tap"
+Hid: "HID event tap"
+State: "Session keyboard state\nevery app reads it"
+Front: "Front app\nthe target, by the check at Start"
+
+Koine -> PerProcess: "1 · sends each chord of a hold,\nboth routes"
+PerProcess -> Target: "2 · delivers"
+Koine -> PerProcess: "1 · process route ·\nsends the press and the release\nof each held modifier"
+Koine -> Hid: "1 · session route · posts the press\nand the release of each held modifier" {class: session}
+Hid -> State: "2 · records the modifier as down or up" {class: session}
+Hid -> Front: "2 · delivers the lone modifier event" {class: session}
+
+legend: |md
+  **Agreed with Antony on 2026-12-05.**
+  Solid arrows: route A, into the target alone.
+  Dashed arrows: the session route, at the HID event tap.
+  No chord of a hold ever goes to the HID event tap.
+| {near: bottom-center}

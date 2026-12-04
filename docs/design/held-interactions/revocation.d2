@@ -1,0 +1,22 @@
+# Sequence: a revocation ends an open hold. It omits the events of the cancel chord and the release, which the routes view draws.
+shape: sequence_diagram
+User: "Start here · the user"
+Settings: "Settings window\nof Koine"
+Host: "Koine host\ngrant store and engine"
+Input: "Input provider\nhold lifecycle"
+Target: "Target app"
+Client: "Client"
+
+User -> Settings: "1 · revokes the grant"
+Settings -> Host: "2 · revokes the grant by its ID"
+Host -> Host: "3 · commits the revocation · refuses\nevery later request of the grant"
+Host -> Input: "4 · grantEnded(scope)\nframework minor 2"
+Input -> Input: "5 · finds the open hold of the scope ·\nrecords the scope as ended"
+Input -> Target: "6 · sends the cancel chord, then the release"
+Input -> Input: "7 · records GRANT_REVOKED with\nthe cleanup result SENT or UNCONFIRMED"
+Client -> Host: "8 · Step under the revoked grant"
+Host -> Client: "9 · refuses · permission, capability"
+Client -> Host: "10 · Step under a new grant\nwith input:control"
+Host -> Input: "11 · resolves the Step"
+Input -> Host: "12 · ENDED · GRANT_REVOKED\nand the cleanup result"
+Host -> Client: "13 · returns the receipt"

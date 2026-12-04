@@ -1,0 +1,61 @@
+{
+  "title": "Held interactions \u00b7 Koine 0.9.0 design",
+  "intro": "The design of held interactions for the leaf held-interactions-k3. A hold keeps modifier keys down in a target app across several client calls, and Koine owns its cleanup. Each graph has its entry at the dark node labelled Start here, and numbered arrows give the order of the steps. A sequence reads from its first message. The contract is the section Holds of docs/specs/app-input.md.",
+  "groups": [
+    {
+      "id": "routes",
+      "title": "Routes",
+      "description": "Where each event of a hold goes."
+    },
+    {
+      "id": "lifecycle",
+      "title": "Lifecycle",
+      "description": "How a hold starts, and the six ways that it ends."
+    },
+    {
+      "id": "framework",
+      "title": "Grant binding",
+      "description": "How the host tells the input provider that a grant ended."
+    }
+  ],
+  "discussion": {
+    "title": "Two routes for a hold, proved in Zed and Dia",
+    "status": "Agreed with Antony on 2026-12-05. A review-design leaf will challenge the design.",
+    "summary": "Antony chose two routes, named by the client at Start. The process route keeps every event inside the target. The session route posts only the press and the release of each held modifier at the HID event tap, and every chord still goes to the target alone. A walk in Dia proved the session route on 2026-12-05. Dia commits its highlighted tab itself when it loses the front, so the spec states that as a limit.",
+    "diagramIds": [
+      "routes",
+      "lifecycle",
+      "revocation"
+    ],
+    "updatedDiagrams": []
+  },
+  "diagrams": [
+    {
+      "id": "routes",
+      "group": "routes",
+      "title": "Labelled graph: where each event of a hold goes, by route",
+      "renderer": "svg",
+      "source": "routes.d2",
+      "rendered": "routes.svg",
+      "caption": "Agreed with Antony on 2026-12-05. Every chord of a hold goes to the target alone by route A. On the process route, the press and the release of each held modifier go there too, so the session keyboard state never changes. On the session route, Koine posts the press and the release of each held modifier at the HID event tap. The session keyboard state then records the modifier, and the front app receives the lone modifier event."
+    },
+    {
+      "id": "lifecycle",
+      "group": "lifecycle",
+      "title": "State view: the life of one hold, from Start to its end",
+      "renderer": "svg",
+      "source": "lifecycle.d2",
+      "rendered": "lifecycle.svg",
+      "caption": "Designed. A hold is open until the client confirms or cancels it, or until Koine ends it. The front case applies only after the target has been the front app. Each end that the client did not choose is a cancel. A later call on an ended hold reports ENDED with the reason and the cleanup result."
+    },
+    {
+      "id": "revocation",
+      "group": "framework",
+      "title": "Sequence: a revocation ends an open hold",
+      "renderer": "svg",
+      "source": "revocation.d2",
+      "rendered": "revocation.svg",
+      "caption": "Designed. The host gives each request an opaque scope for its grant. When the grant is revoked, the host calls grantEnded with that scope, and the input provider ends the open hold of the scope as a cancel. The revoked grant can make no later call. A client with a new grant learns the end and its reason."
+    }
+  ]
+}

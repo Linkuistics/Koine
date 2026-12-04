@@ -21,6 +21,16 @@
 #                hold. Control stays down in the session for about 12 s
 #   release      Escape and the release of Control to Dia: the recovery after a failed walk
 #
+# The session-route walks (held-interactions-k3) test the design's session
+# route. Control goes down and up at the HID event tap, while Dia is in front.
+# Each chord goes to Dia alone with CGEventPostToPid, with the Control flag:
+#
+#   commit-session        Control down, Tab, a 5 s pause, Tab, Shift-Tab, then the release
+#   cancel-session        Control down, Tab, Tab, then Escape and the release
+#   front-change-session  Control down and Tab, then the key witness opens in front.
+#                         Escape goes to Dia alone, and the release goes to the HID event tap
+#   release-session       Escape to Dia, then the release of Control at the HID event tap
+#
 # Each walk refuses unless KOINE_HOST_PROBE=approved, so nothing runs by
 # accident. Each walk brings Dia to the front, and it refuses when Dia does not
 # come to the front. The keystroke probe posts each part with CGEventPostToPid
@@ -31,6 +41,8 @@
 # No step types text or closes a tab. If a walk stops early, the exit trap
 # sends Escape and the release of Control to Dia. After commit-hid, it sends
 # only the release, because an Escape at the HID event tap goes to the front app.
+# After a session-route walk, it sends Escape to Dia alone and the release at
+# the HID event tap.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -64,7 +76,11 @@ front_bundle() { "${WITNESS}" state | jq -r '.front.bundle'; }
 HOLD_OPEN=''
 # On an early exit with a hold open, cancel it: Escape, then the release.
 cleanup() {
-    if [ "${HOLD_OPEN}" = hid ]; then
+    if [ "${HOLD_OPEN}" = session ]; then
+        echo "The walk stopped with Control held in the session. Sending Escape to Dia and the release of Control."
+        "${PROBE}" hold-step "${DIA}" ctrl escape >/dev/null || true
+        "${PROBE}" hold-up hid ctrl >/dev/null || true
+    elif [ "${HOLD_OPEN}" = hid ]; then
         echo "The walk stopped with Control held in the session. Sending the release of Control."
         "${PROBE}" hold-up hid ctrl >/dev/null || true
     elif [ -n "${HOLD_OPEN}" ]; then
@@ -79,7 +95,8 @@ trap cleanup EXIT
 # Fails unless the watch began before the post and ended after it. With
 # EXPECT=route-a, it fails unless the session keyboard state and the HID system
 # state stayed without Control. With EXPECT=hid, it fails unless the session
-# state held Control and Dia stayed the front app.
+# state held Control and Dia stayed the front app. With EXPECT=held, it fails
+# unless the session state held Control, whichever app was in front.
 EXPECT=route-a
 part() {
     local label="$1" dir probe witness
@@ -107,6 +124,9 @@ part() {
     if [ "${EXPECT}" = hid ]; then
         jq -e --arg dia "${DIA_BUNDLE}" '.sessionControl and ([.fronts[].bundle] | unique == [$dia])' >/dev/null <<<"${witness}" ||
             fail "the session state did not hold Control during ${label}, or Dia left the front"
+    elif [ "${EXPECT}" = held ]; then
+        jq -e '.sessionControl' >/dev/null <<<"${witness}" ||
+            fail "the session state did not hold Control during ${label}"
     else
         jq -e '(.sessionControl or .hidControl) | not' >/dev/null <<<"${witness}" ||
             fail "a keyboard state held Control during ${label}"
@@ -147,6 +167,23 @@ end_walk() {
     part escape hold-step "${DIA}" ctrl escape
     part release hold-up "${DIA}" ctrl
     HOLD_OPEN=''
+}
+# open_session_walk: Dia in front, the start tab recorded, then Control down at
+# the HID event tap and Tab to Dia alone.
+open_session_walk() {
+    dia_front
+    echo "start tab: $(tab_record)"
+    sleep 2
+    EXPECT=hid
+    HOLD_OPEN=session
+    part down hold-down hid ctrl
+    part open hold-step "${DIA}" ctrl tab
+}
+# released: fails unless neither keyboard state holds Control.
+released() {
+    "${PROBE}" keystate | jq -e '(.session.control or .hid.control) | not' >/dev/null ||
+        fail "a keyboard state still holds Control after the release"
+    echo "after the release: $("${PROBE}" keystate | jq -c '{session: .session.control, hid: .hid.control}')"
 }
 
 case "${1:-}" in
@@ -239,6 +276,71 @@ commit-hid)
     tab_changed
     echo "Antony reports: did the switcher open and stay open, did the highlight move, and did Dia switch tabs?"
     ;;
+commit-session)
+    say "Session-route walk: open, stay open, Tab and Shift-Tab to Dia alone, then the release"
+    open_session_walk
+    sleep 5
+    part tab hold-step "${DIA}" ctrl tab
+    sleep 3
+    part shift-tab hold-step "${DIA}" ctrl shift+tab
+    sleep 3
+    part release hold-up hid ctrl
+    HOLD_OPEN=''
+    released
+    sleep 1
+    tab_changed
+    echo "Antony reports: did the list open and stay open, did the highlight move, and did Dia switch tabs?"
+    ;;
+cancel-session)
+    say "Session-route walk: open, Tab to Dia alone, then Escape to Dia and the release"
+    open_session_walk
+    sleep 3
+    part tab hold-step "${DIA}" ctrl tab
+    sleep 3
+    part escape hold-step "${DIA}" ctrl escape
+    part release hold-up hid ctrl
+    HOLD_OPEN=''
+    released
+    sleep 1
+    tab_changed
+    echo "Dia must stay on its tab: changed must be false."
+    ;;
+front-change-session)
+    say "Session-route walk: open, then the key witness in front, then Escape to Dia and the release"
+    open_session_walk
+    sleep 3
+    : >"${EVIDENCE}/keywitness.jsonl"
+    open "${KEY_WITNESS}" --args "${EVIDENCE}/keywitness.jsonl"
+    for _ in $(seq 1 30); do
+        [ "$(front_bundle)" = dev.koine.test.KeyWitness ] && break
+        sleep 0.2
+    done
+    [ "$(front_bundle)" = dev.koine.test.KeyWitness ] || fail "the key witness did not come to the front"
+    echo "key witness in front"
+    sleep 2
+    EXPECT=held
+    part escape hold-step "${DIA}" ctrl escape
+    part release hold-up hid ctrl
+    HOLD_OPEN=''
+    released
+    sleep 1
+    echo "key witness: $(jq -sc "[.[] | [.kind, .keycode, .flags, (.sourceUserData == ${TAG})]]" "${EVIDENCE}/keywitness.jsonl")"
+    # Only the release of Control (key code 59) may reach the new front app.
+    jq -se 'map(select(.sourceUserData == '"${TAG}"' and .keycode != 59)) == []' "${EVIDENCE}/keywitness.jsonl" >/dev/null ||
+        fail "a probe event other than the release of Control reached the key witness"
+    pkill -x KeyWitness || true
+    dia_front
+    tab_changed
+    echo "Antony reports what Dia did when the key witness came to the front, and after the release. Dia should keep its tab."
+    ;;
+release-session)
+    say "Recovery: Escape to Dia, then the release of Control at the HID event tap"
+    DIA="$(dia_pid)"
+    [ -n "${DIA}" ] || fail "Dia is not running"
+    "${PROBE}" hold-step "${DIA}" ctrl escape >/dev/null
+    "${PROBE}" hold-up hid ctrl >/dev/null
+    released
+    ;;
 release)
     say "Recovery: Escape and the release of Control to Dia"
     DIA="$(dia_pid)"
@@ -246,7 +348,7 @@ release)
     end_walk
     ;;
 *)
-    echo "usage: KOINE_HOST_PROBE=approved $0 consent|commit|commit-hid|cancel|real-input|front-change|release" >&2
+    echo "usage: KOINE_HOST_PROBE=approved $0 consent|commit|commit-hid|cancel|real-input|front-change|release|commit-session|cancel-session|front-change-session|release-session" >&2
     exit 2
     ;;
 esac

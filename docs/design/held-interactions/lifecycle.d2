@@ -1,0 +1,33 @@
+# State view: the life of one hold, from Start to its end. It omits the checks before each post and the events of each operation.
+direction: down
+classes: {
+  start: {style: {fill: "#25364B"; font-color: "#FFFFFF"; bold: true; stroke-width: 3}}
+  ended: {style: {fill: "#F4E3D7"; stroke: "#8A4B2A"}}
+  koine: {style: {stroke: "#8A4B2A"; stroke-dash: 4; stroke-width: 2}}
+}
+Start: "Start here · Start\nholds the modifiers and sends the opening chord" {class: start}
+Open: "Open · Step and Renew each renew the 10 s bound" {
+  Background: "target not yet in front\nprocess route only"
+  Front: "target has been in front"
+  Background -> Front: "the target becomes the front app"
+}
+Confirmed: "Ended · CONFIRMED\nrelease" {class: ended}
+Cancelled: "Ended · CANCELLED\ncancel chord, then release" {class: ended}
+Lost: "Ended as a cancel\nFRONT_APP_CHANGED" {class: ended}
+Koine: "Ended as a cancel\nINACTIVE, GRANT_REVOKED\nor KOINE_STOPPED" {class: ended}
+Gone: "Ended · TARGET_ENDED\nrelease of a session hold" {class: ended}
+
+Start -> Open.Front: "1 · target in front"
+Start -> Open.Background: "1 · target in the background"
+Open -> Confirmed: "Confirm"
+Open -> Cancelled: "Cancel"
+Open.Front -> Lost: "another app becomes the front app" {class: koine}
+Open -> Koine: "no call for 10 s, a revocation\nor an orderly stop" {class: koine}
+Open -> Gone: "the target process ends" {class: koine}
+
+legend: |md
+  **Key.** Solid arrows: the client ends the hold. Dashed arrows: Koine ends it
+  without a client call. Shaded states are final. Each end except
+  CONFIRMED and TARGET_ENDED sends the cancel chord and then the release.
+  A later call on an ended hold reports ENDED with the reason and the cleanup result.
+| {near: bottom-center}

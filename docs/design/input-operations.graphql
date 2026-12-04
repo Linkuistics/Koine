@@ -1,5 +1,5 @@
-# Example client operations for the input 1.0.0 design of app input (input-schema.graphql).
-# task design:app-input-check validates every operation here against the core, desktop 1.0.2, input 1.0.0 and workspace 1.0.2, composed.
+# Example client operations for the input 1.1.0 design of app input and held interactions (input-schema.graphql).
+# task design:app-input-check validates every operation here against the core, desktop 1.0.2, input 1.1.0 and workspace 1.0.2, composed.
 
 # Front target: input:read. A client reads the front app when its user starts an interaction, as Modaliser does
 # to choose a screen. It chooses the rows by the bundle identifier. A null ref means that the target is Koine.
@@ -35,4 +35,49 @@ mutation MarkRead($target: Reference!) {
 # Every outcome except POSTED means that Koine posted nothing. POSTED does not say that the Space changed.
 mutation SwitchSpace($number: Int!) {
   inputSwitchSpace(number: $number) { outcome }
+}
+
+# Dia's recent-tab walk, opened: input:control. Modaliser's group "Recent Tabs" holds Control, sends Tab and names Escape.
+# Dia reads the session keyboard state for its list, so the walk takes the SESSION route, and Dia must be in front.
+# HOLD_OPEN, PROTECTED_TARGET and TARGET_NOT_FRONT mean that Koine sent nothing. Keep hold for the later calls.
+mutation OpenRecentTabs($target: Reference!) {
+  inputStartHold(target: $target, modifiers: [CONTROL], opening: { key: TAB, modifiers: [] },
+                 cancel: { key: ESCAPE, modifiers: [] }, route: SESSION) {
+    outcome hold end { reason cleanup }
+  }
+}
+
+# Zed's tab switcher follows the Control events in its own event stream, so the PROCESS route serves it.
+# The PROCESS route also serves a target in the background.
+mutation OpenZedTabSwitcher($target: Reference!) {
+  inputStartHold(target: $target, modifiers: [CONTROL], opening: { key: TAB, modifiers: [] },
+                 cancel: { key: ESCAPE, modifiers: [] }, route: PROCESS) {
+    outcome hold end { reason cleanup }
+  }
+}
+
+# A step of the walk: input:control. Tab moves to the next recent tab, and Shift-Tab to the previous one.
+# Shift is the modifier that the chord adds. Control stays down. ENDED means that the hold had ended, and end says why.
+mutation NextRecentTab($hold: Reference!) {
+  inputStepHold(hold: $hold, chord: { key: TAB, modifiers: [] }) { outcome end { reason cleanup } }
+}
+
+mutation PreviousRecentTab($hold: Reference!) {
+  inputStepHold(hold: $hold, chord: { key: TAB, modifiers: [SHIFT] }) { outcome end { reason cleanup } }
+}
+
+# While the user reads the list: input:control. The client renews the 10-second bound and sends nothing.
+mutation KeepRecentTabsOpen($hold: Reference!) {
+  inputRenewHold(hold: $hold) { outcome end { reason cleanup } }
+}
+
+# Return in the walk: input:control. Koine releases Control, and Dia commits the highlighted tab.
+mutation ChooseRecentTab($hold: Reference!) {
+  inputConfirmHold(hold: $hold) { outcome end { reason cleanup } }
+}
+
+# Escape in the walk: input:control. Koine sends Escape to Dia, and then it releases Control. Dia keeps its tab.
+# UNCONFIRMED means that a held modifier can still be down.
+mutation LeaveRecentTabs($hold: Reference!) {
+  inputCancelHold(hold: $hold) { outcome end { reason cleanup } }
 }

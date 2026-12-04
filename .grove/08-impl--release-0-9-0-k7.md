@@ -20,7 +20,8 @@ Release Koine 0.9.0 with held interactions through the Homebrew cask.
   check passes.
 - The held interactions checkbox in issue 11 is ticked.
 - One issue holds declared client presentation. Another holds an acceptance
-  run that crashes Koine during a hold.
+  run that crashes Koine during a hold. A third holds several open holds at
+  once.
 - Each case that acceptance deferred is a GitHub issue. So is each review
   finding that does not break the happy path.
 

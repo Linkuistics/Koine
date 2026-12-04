@@ -209,7 +209,7 @@ tasks:
       - scripts/vm-check-hold-route.sh
 
   fixture:hold-probe-host:
-    desc: The host part of the hold probe, on Antony's Mac ONLY at the time he set and with the walks he approved (docs/verification/hold-probe.md) - one walk per call (CLI_ARGS - consent, commit, commit-hid, cancel, real-input, front-change, release) of Dia's recent-tab switcher, with Control held by CGEventPostToPid from the terminal's consent; the hold witness checks that each post leaves the session keyboard state without Control and reads whether Dia's front tab changed, never a title. Builds the probe, the hold witness and the key witness first. Refuses unless KOINE_HOST_PROBE=approved
+    desc: The host part of the hold probe, on Antony's Mac ONLY at the time he set and with the walks he approved (docs/verification/hold-probe.md) - one walk per call (CLI_ARGS - consent, commit, commit-hid, cancel, real-input, front-change, release, and the session-route walks commit-session, cancel-session, front-change-session and release-session of held-interactions-k3) of Dia's recent-tab switcher, with Control held by CGEventPostToPid from the terminal's consent, or at the HID event tap with every chord by CGEventPostToPid on the session route; the hold witness checks that each post leaves the session keyboard state without Control and reads whether Dia's front tab changed, never a title. Builds the probe, the hold witness and the key witness first. Refuses unless KOINE_HOST_PROBE=approved
     cmds:
       - bash -n scripts/host-hold-probe.sh
       - shellcheck -x scripts/host-hold-probe.sh
@@ -1582,7 +1582,7 @@ tasks:
         JS
 
   design:app-input-check:
-    desc: Validate the input 1.0.0 app input SDL alone, composed with the core and composed with desktop 1.0.2 and workspace 1.0.2; check that every definition stays in the Input namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Space switch states input:control AND desktop:control, that the descriptions state the two limits, that the control receipts carry only enums, that the five enums hold exactly the designed values, and that the example operations validate, with eleven mutated subjects rejected (design check, not runtime conformance)
+    desc: Validate the input 1.1.0 SDL of app input and held interactions alone, composed with the core and composed with desktop 1.0.2 and workspace 1.0.2; check that every definition stays in the Input namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Space switch states input:control AND desktop:control, that the descriptions state the limits of a chord, a Space switch and a hold, that the control receipts carry only enums, the hold reference and the hold end, that the nine enums hold exactly the designed values, and that the example operations validate, with seventeen mutated subjects rejected (design check, not runtime conformance)
     dir: clients/contract-only
     cmds:
       - npm ci --ignore-scripts --no-audit --no-fund
@@ -1600,15 +1600,26 @@ tasks:
           Mutation: {
             inputSendKeystroke: { args: 'target:Reference!,key:InputKey!,modifiers:[InputModifier!]!', capability: 'input:control. ' },
             inputSwitchSpace: { args: 'number:Int!', capability: 'input:control AND desktop:control. ' },
+            inputStartHold: { args: 'target:Reference!,modifiers:[InputModifier!]!,opening:InputChord!,cancel:InputChord!,route:InputHoldRoute!', capability: 'input:control. ' },
+            inputStepHold: { args: 'hold:Reference!,chord:InputChord!', capability: 'input:control. ' },
+            inputRenewHold: { args: 'hold:Reference!', capability: 'input:control. ' },
+            inputConfirmHold: { args: 'hold:Reference!', capability: 'input:control. ' },
+            inputCancelHold: { args: 'hold:Reference!', capability: 'input:control. ' },
           },
         };
         // The two limits of the root brief, and the reach that the disclosure names, as each description states them.
         const limits = {
           inputSendKeystroke: ['whether or not it is the front app', 'no other app receives the chord', 'An app in the background can ignore a chord, act on a window behind other apps, or come to the front', 'A chord sent to a terminal can type and run commands', 'a chord can answer a consent or security prompt', 'A tap that a process creates for the target process does see it'],
           inputSwitchSpace: ['change in the instant before macOS reads the chord', 'the front app can receive Control and the digit', 'when macOS has not applied a shortcut setting yet', 'with several displays macOS can number them another way'],
+          // The reach of a hold, its lifecycle and its recovery, as the disclosure states them.
+          inputStartHold: ['Every chord of a hold goes into the event stream of the target', 'every app sees the modifier as down', 'the keys and clicks of the user carry it', 'A SESSION hold needs the target in front', 'Koine never brings the target to the front', 'after the target has been in front', 'when 10 seconds pass with no call on the hold', 'when the grant that started it is revoked', 'when Koine stops in order', 'press Escape in the target app, and then press and release each held modifier'],
+          inputStepHold: ['renews the 10-second bound', 'no other app receives it'],
+          inputRenewHold: ['within each 10 seconds'],
         };
         const readTypes = ['InputTarget'];
-        const receipts = { InputKeystrokeReceipt: 'Control-authorized output.', InputSpaceSwitchReceipt: 'Control-authorized output under input:control AND desktop:control.' };
+        const receipts = { InputKeystrokeReceipt: 'Control-authorized output.', InputSpaceSwitchReceipt: 'Control-authorized output under input:control AND desktop:control.', InputHoldReceipt: 'Control-authorized output.', InputHoldEnd: 'Control-authorized output.' };
+        // The two fields of a control receipt that are not enums: the hold reference and the end of the hold.
+        const receiptCarriers = { 'InputHoldReceipt.hold': 'Reference', 'InputHoldReceipt.end': 'InputHoldEnd' };
         const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
         const digits = [...Array(10).keys()].map(d => `DIGIT_${d}`);
         const punctuation = ['MINUS', 'EQUAL', 'LEFT_BRACKET', 'RIGHT_BRACKET', 'BACKSLASH', 'SEMICOLON', 'QUOTE', 'COMMA', 'PERIOD', 'SLASH', 'GRAVE'];
@@ -1621,6 +1632,10 @@ tasks:
           InputTargetProtection: 'ADDRESSABLE,PROTECTED',
           InputKeystrokeOutcome: 'SENT,PROTECTED_TARGET',
           InputSpaceSwitchOutcome: 'POSTED,SHORTCUT_OFF,SHORTCUT_REMAPPED,NO_SUCH_DESKTOP,PROTECTED_FRONT_APP',
+          InputHoldRoute: 'PROCESS,SESSION',
+          InputHoldOutcome: 'STARTED,STEPPED,RENEWED,CONFIRMED,CANCELLED,ENDED,PROTECTED_TARGET,HOLD_OPEN,TARGET_NOT_FRONT',
+          InputHoldEndReason: 'CONFIRMED,CANCELLED,FRONT_APP_CHANGED,INACTIVE,GRANT_REVOKED,TARGET_ENDED,KOINE_STOPPED',
+          InputHoldCleanup: 'SENT,UNCONFIRMED',
         };
         const argText = field => (field.args ?? []).map(a => `${a.name}:${String(a.type)}`).join();
         const verify = ({ contribution, core, desktop, workspace, operations }) => {
@@ -1654,18 +1669,20 @@ tasks:
           for (const name of readTypes) {
             if (composed.getType(name)?.description?.startsWith('All fields require input:read.') !== true) throw new Error(`${name} does not state input:read`);
           }
-          // A control receipt carries no read data: each of its fields is an enum.
+          // A control receipt carries no read data: each of its fields is an enum, except the hold reference and the hold end.
           for (const [name, prefix] of Object.entries(receipts)) {
             const receipt = composed.getType(name);
             if (receipt?.description?.startsWith(prefix) !== true) throw new Error(`${name} does not state its control authority`);
             for (const [field, value] of Object.entries(receipt.getFields())) {
-              if (!isEnumType(getNamedType(value.type))) throw new Error(`${name}.${field} carries ${getNamedType(value.type)}, which is not an enum`);
+              const carried = String(getNamedType(value.type));
+              if (isEnumType(getNamedType(value.type)) || receiptCarriers[`${name}.${field}`] === carried) continue;
+              throw new Error(`${name}.${field} carries ${carried}, which is not an enum`);
             }
           }
           for (const [name, values] of Object.entries(enums)) {
             if (composed.getType(name)?.getValues?.().map(v => v.name).join() !== values) throw new Error(`${name} is not ${values}`);
           }
-          // Every example operation validates against the core, desktop 1.0.2, input 1.0.0 and workspace 1.0.2, composed.
+          // Every example operation validates against the core, desktop 1.0.2, input 1.1.0 and workspace 1.0.2, composed.
           const operationErrors = validate(full, parse(operations));
           if (operationErrors.length) throw new Error(operationErrors.map(error => error.message).join('\n'));
           return Object.values(roots).flatMap(Object.keys).length;
@@ -1695,6 +1712,12 @@ tasks:
           ['the front-app refusal brought back', swap('contribution', 'SENT PROTECTED_TARGET', 'SENT NOT_FRONT_APP PROTECTED_TARGET')],
           ['a definition outside the Input namespace', swap('contribution', 'scalar InputProcessStart', 'scalar InputProcessStart\nscalar DesktopChord')],
           ['an operation that asks for an undesigned field', swap('operations', 'inputSwitchSpace(number: $number) { outcome }', 'inputSwitchSpace(number: $number) { outcome desktop }')],
+          ['a Start description without the inactivity bound', swap('contribution', 'when 10 seconds pass with no call on the hold, ', '')],
+          ['a Start description without the recovery', swap('contribution', 'If Koine stops without that cleanup, press Escape in the target app, and then press and release each held modifier. ', '')],
+          ['a third route, at the HID event tap for every event', swap('contribution', 'enum InputHoldRoute { PROCESS SESSION }', 'enum InputHoldRoute { PROCESS SESSION HID }')],
+          ['an end without the stop of Koine', swap('contribution', 'TARGET_ENDED KOINE_STOPPED }', 'TARGET_ENDED }')],
+          ['a hold receipt that carries the target', swap('contribution', '  end: InputHoldEnd\n', '  end: InputHoldEnd\n  target: InputTarget\n')],
+          ['a Start without the cancel chord', swap('contribution', ', cancel: InputChord!, route', ', route')],
         ];
         for (const [label, mutate] of controls) {
           let rejected = false;
@@ -1702,7 +1725,7 @@ tasks:
           try { verify(mutated); } catch { rejected = true; }
           if (!rejected) throw new Error(`Control accepted ${label}`);
         }
-        console.log(`Input SDL valid alone, with the core and with desktop 1.0.2 and workspace 1.0.2; every definition in the Input namespace; ${count} designed roots added, each with its arguments and its capability; both limits stated; receipts carry only enums; five enums exact; example operations valid; ${controls.length} mutated subjects rejected. Design only: runtime is held by swift test and task conformance.`);
+        console.log(`Input 1.1.0 SDL valid alone, with the core and with desktop 1.0.2 and workspace 1.0.2; every definition in the Input namespace; ${count} designed roots added, each with its arguments and its capability; the limits of a chord, a Space switch and a hold stated; receipts carry only enums, the hold reference and the hold end; nine enums exact; example operations valid; ${controls.length} mutated subjects rejected. Design only: runtime is held by swift test and task conformance.`);
         JS
 
   design:app-input-render:
@@ -1717,8 +1740,21 @@ tasks:
     cmds:
       - python3 -m http.server {{.PORT | default "8766"}} --bind 127.0.0.1 --directory docs/design/app-input
 
+  design:held-interactions-render:
+    desc: Render the held interactions views from their D2 sources (D2 0.10.0, theme 0, dark theme 200; ELK for the lifecycle view, Dagre for the others)
+    dir: docs/design/held-interactions
+    cmds:
+      - d2 --layout=elk --theme=0 --dark-theme=200 lifecycle.d2 lifecycle.svg
+      - for: [routes, revocation]
+        cmd: d2 --layout=dagre --theme=0 --dark-theme=200 {{.ITEM}}.d2 {{.ITEM}}.svg
+
+  design:held-interactions-serve:
+    desc: Serve only the held interactions views on loopback (PORT overrides 8771)
+    cmds:
+      - python3 -m http.server {{.PORT | default "8771"}} --bind 127.0.0.1 --directory docs/design/held-interactions
+
   design:app-menus-check:
-    desc: Validate the menus 1.0.0 app menu bar SDL alone, composed with the core and composed with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; check that every definition stays in the Menus namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Apple menu press states menus:control AND desktop:control, that the descriptions state the passive read, the unknown submenu, the check before a press and its limits, that the control receipts carry only enums, that the seven enums hold exactly the designed values, and that the example operations validate, with fifteen mutated subjects rejected (design check, not runtime conformance)
+    desc: Validate the menus 1.0.0 app menu bar SDL alone, composed with the core and composed with desktop 1.0.2, input 1.1.0 and workspace 1.0.2 in canonical order; check that every definition stays in the Menus namespace, that only the designed roots are added with their arguments, that each root and read type states its capability, that the Apple menu press states menus:control AND desktop:control, that the descriptions state the passive read, the unknown submenu, the check before a press and its limits, that the control receipts carry only enums, that the seven enums hold exactly the designed values, and that the example operations validate, with fifteen mutated subjects rejected (design check, not runtime conformance)
     dir: clients/contract-only
     cmds:
       - npm ci --ignore-scripts --no-audit --no-fund
@@ -1802,7 +1838,7 @@ tasks:
           for (const [name, values] of Object.entries(enums)) {
             if (composed.getType(name)?.getValues?.().map(v => v.name).join() !== values) throw new Error(`${name} is not ${values}`);
           }
-          // Every example operation validates against the core, desktop 1.0.2, input 1.0.0, menus 1.0.0 and workspace 1.0.2, composed.
+          // Every example operation validates against the core, desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2, composed.
           const operationErrors = validate(full, parse(operations));
           if (operationErrors.length) throw new Error(operationErrors.map(error => error.message).join('\n'));
           return Object.values(roots).flatMap(Object.keys).length;
@@ -1844,7 +1880,7 @@ tasks:
           try { verify(mutated); } catch { rejected = true; }
           if (!rejected) throw new Error(`Control accepted ${label}`);
         }
-        console.log(`Menus SDL valid alone, with the core and with desktop 1.0.2, input 1.0.0 and workspace 1.0.2 in canonical order; every definition in the Menus namespace; ${count} designed roots added, each with its arguments, its capability and its stated limits; receipts carry only enums; seven enums exact; example operations valid; ${controls.length} mutated subjects rejected. Design only: runtime is held by swift test and task conformance.`);
+        console.log(`Menus SDL valid alone, with the core and with desktop 1.0.2, input 1.1.0 and workspace 1.0.2 in canonical order; every definition in the Menus namespace; ${count} designed roots added, each with its arguments, its capability and its stated limits; receipts carry only enums; seven enums exact; example operations valid; ${controls.length} mutated subjects rejected. Design only: runtime is held by swift test and task conformance.`);
         JS
 
   design:app-menus-render:
