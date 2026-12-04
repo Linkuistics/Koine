@@ -354,6 +354,11 @@ import Testing
                 ("InputTarget.protection", .read),
                 ("Mutation.inputSendKeystroke", .control), ("InputKeystrokeReceipt.outcome", .control),
                 ("Mutation.inputSwitchSpace", .control), ("InputSpaceSwitchReceipt.outcome", .control),
+                ("Mutation.inputStartHold", .control), ("Mutation.inputStepHold", .control),
+                ("Mutation.inputRenewHold", .control), ("Mutation.inputConfirmHold", .control),
+                ("Mutation.inputCancelHold", .control), ("InputHoldReceipt.outcome", .control),
+                ("InputHoldReceipt.hold", .control), ("InputHoldReceipt.end", .control),
+                ("InputHoldEnd.reason", .control), ("InputHoldEnd.cleanup", .control),
             ],
             // The additional requirement makes the stub declare additional-capabilities-v1, as the bundle does.
             origin: .bundled,
@@ -567,22 +572,30 @@ import Testing
 
     // MARK: core + desktop + input + workspace
 
-    /// What the signed Koine 0.7.0 serves, with target capture, the keystroke operation and the Space switch: the
-    /// bundles' own SDL, composed with the core through the engine, is the composed design file, declared order
-    /// included. Input composes between desktop and workspace, because shipped identities compose in identifier order.
-    @Test func theServedCoreDesktopInputWorkspaceSchemaIsItsDesignContract() async throws {
-        let design = try Self.repositoryFile("docs/design/desktop-input-workspace-schema-extension-host.graphql")
+    /// The coordinates that input 1.1.0 adds to input 1.0.0: the five hold operations and every type they reach.
+    static let holdCoordinates: Set<String> = [
+        "Mutation.inputStartHold", "Mutation.inputStepHold", "Mutation.inputRenewHold", "Mutation.inputConfirmHold",
+        "Mutation.inputCancelHold", "InputChord", "InputHoldRoute", "InputHoldReceipt", "InputHoldOutcome",
+        "InputHoldEnd", "InputHoldEndReason", "InputHoldCleanup",
+    ]
+
+    /// Against what the signed Koine 0.7.0 serves, with input 1.0.0, the bundles' own SDL adds exactly the hold
+    /// coordinates. The Koine 0.7.0 composition stays as it was released. Input composes between desktop and
+    /// workspace, because shipped identities compose in identifier order.
+    @Test func holdsAddExactlyTheirCoordinatesToThe070Composition() async throws {
+        let shipped = try Self.repositoryFile("docs/design/desktop-input-workspace-schema-extension-host.graphql")
         let (canonical, digest) = try await composed(
             [Self.desktopStub().active, Self.inputStub().active, Self.workspaceProvider()])
         let found = SchemaComparison(
             served: try parse(source: canonical),
-            design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: design))
+            design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: shipped))
         ).differences()
-        #expect(found.isEmpty, Comment(rawValue: found.map(\.report).joined(separator: "\n")))
-        #expect(try CanonicalSchemaText.digest(ofSDL: design) == digest)
+        #expect(Set(found.map(\.coordinate)) == Self.holdCoordinates, Comment(rawValue: found.map(\.report).joined(separator: "\n")))
+        #expect(found.allSatisfy { $0.aspect == .presence })
+        #expect(try CanonicalSchemaText.digest(ofSDL: shipped) != digest)
     }
 
-    /// Against the Koine 0.6.0 composition, the served schema adds exactly the input coordinates.
+    /// Against the Koine 0.6.0 composition, the served schema adds exactly the input coordinates, holds included.
     @Test func inputAddsExactlyItsCoordinatesToThe060Composition() async throws {
         let shipped = try Self.repositoryFile(
             "docs/design/desktop-pointer-media-workspace-schema-extension-host.graphql")
@@ -593,12 +606,12 @@ import Testing
             design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: shipped))
         ).differences()
         #expect(
-            Set(found.map(\.coordinate)) == [
+            Set(found.map(\.coordinate)) == Set<String>([
                 "Query.inputFrontTarget", "Query.inputTarget", "Mutation.inputSendKeystroke", "InputProcessStart",
                 "InputProcessIdentity", "InputTarget", "InputTargetProtection", "InputKey", "InputModifier",
                 "InputKeystrokeReceipt", "InputKeystrokeOutcome", "Mutation.inputSwitchSpace",
                 "InputSpaceSwitchReceipt", "InputSpaceSwitchOutcome",
-            ],
+            ]).union(Self.holdCoordinates),
             Comment(rawValue: found.map(\.report).joined(separator: "\n")))
         #expect(found.allSatisfy { $0.aspect == .presence })
         #expect(try CanonicalSchemaText.digest(ofSDL: shipped) != digest)
@@ -606,9 +619,9 @@ import Testing
 
     // MARK: core + desktop + input + menus + workspace
 
-    /// What the signed Koine 0.8.0 serves, with target capture, the two reads and the two presses of menus: the
-    /// bundles' own SDL, composed with the core through the engine, is the composed design file, declared order
-    /// included. Menus composes between input and workspace, because shipped identities compose in identifier order.
+    /// What the signed Koine 0.9.0 serves, with target capture, the two reads and the two presses of menus, and the
+    /// five hold operations of input 1.1.0: the bundles' own SDL, composed with the core through the engine, is the
+    /// composed design file, declared order included. Menus composes between input and workspace, because shipped identities compose in identifier order.
     @Test func theServedCoreDesktopInputMenusWorkspaceSchemaIsItsDesignContract() async throws {
         let design = try Self.repositoryFile("docs/design/desktop-input-menus-workspace-schema-extension-host.graphql")
         let (canonical, digest) = try await composed(
@@ -621,7 +634,7 @@ import Testing
         #expect(try CanonicalSchemaText.digest(ofSDL: design) == digest)
     }
 
-    /// Against the Koine 0.7.0 composition, the served schema adds exactly the coordinates of menus.
+    /// Against the Koine 0.7.0 composition, the served schema adds exactly the coordinates of menus and of holds.
     @Test func menusAddsExactlyItsCoordinatesToThe070Composition() async throws {
         let shipped = try Self.repositoryFile("docs/design/desktop-input-workspace-schema-extension-host.graphql")
         let (canonical, digest) = try await composed(
@@ -631,14 +644,14 @@ import Testing
             design: try parse(source: try CanonicalSchemaText.canonicalText(ofSDL: shipped))
         ).differences()
         #expect(
-            Set(found.map(\.coordinate)) == [
+            Set(found.map(\.coordinate)) == Set<String>([
                 "Query.menusFrontTarget", "Query.menusTarget", "Query.menusAppMenuBar", "Query.menusAppleMenu",
                 "MenusProcessStart", "MenusProcessIdentity", "MenusTarget", "MenusTargetProtection",
                 "MenusAppMenuBar", "MenusAppMenuBarStatus", "MenusAppleMenu", "MenusAppleMenuStatus", "MenusMenu",
                 "MenusItem", "MenusSubmenu", "MenusShortcut", "MenusModifier", "Mutation.menusPressItem",
                 "Mutation.menusPressAppleMenuItem", "MenusItemPressReceipt", "MenusItemPressOutcome",
                 "MenusAppleMenuPressReceipt", "MenusAppleMenuPressOutcome",
-            ],
+            ]).union(Self.holdCoordinates),
             Comment(rawValue: found.map(\.report).joined(separator: "\n")))
         #expect(found.allSatisfy { $0.aspect == .presence })
         #expect(try CanonicalSchemaText.digest(ofSDL: shipped) != digest)

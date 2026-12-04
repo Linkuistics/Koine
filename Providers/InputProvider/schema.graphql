@@ -1,6 +1,6 @@
-# Input 1.0.0 contribution as served by this tree: target capture, the keystroke operation and the Space switch,
-# verbatim from docs/design/input-schema.graphql (everything after its header comment). The design file is the
-# contract, and this file is not reworded.
+# Input 1.1.0 contribution as served by this tree: target capture, the keystroke operation, the Space switch and the
+# five hold operations, verbatim from docs/design/input-schema.graphql (everything after its header comment). The
+# design file is the contract, and this file is not reworded.
 
 "UTC instant with exactly six fractional second digits, captured from the process start time."
 scalar InputProcessStart
@@ -23,6 +23,16 @@ extend type Mutation {
   inputSendKeystroke(target: Reference!, key: InputKey!, modifiers: [InputModifier!]!): InputKeystrokeReceipt
   "input:control AND desktop:control. Switches to this Mission Control desktop, from 1 to 9. Koine posts Control and the digit at the HID event tap, as the keyboard does for the shortcut \"Switch to Desktop N\". First it reads the shortcut setting and the Mission Control desktops, and it changes neither. It posts nothing when the shortcut is off or uses another key or other modifiers. It also posts nothing when the Mission Control desktop does not exist, or while Koine is the front app. If the shortcut setting or the Mission Control desktops change in the instant before macOS reads the chord, the front app can receive Control and the digit. It can also receive them when macOS has not applied a shortcut setting yet. Koine counts the desktops of every display in order, and with several displays macOS can number them another way, which has the same effect. The keyboard tap of a client sees these events, and their source process is Koine. A number outside 1 to 9 is an invalid argument."
   inputSwitchSpace(number: Int!): InputSpaceSwitchReceipt
+  "input:control. Starts a hold on this target. Koine presses each held modifier, sends the opening chord with the held modifiers, and keeps them down until the hold ends. The cancel chord is the chord that Koine sends to end the hold without a commit. Every chord of a hold goes into the event stream of the target, so no other app receives it. On the PROCESS route, the press and the release of each held modifier go there too, and the target can be in front or in the background. On the SESSION route, Koine posts the press and the release of each held modifier at the HID event tap, so every app sees the modifier as down while the hold lasts, and the keys and clicks of the user carry it. A SESSION hold needs the target in front. Koine never brings the target to the front. Koine keeps at most one open hold. Koine ends an open hold as a cancel when another app becomes the front app after the target has been in front, when 10 seconds pass with no call on the hold, when the grant that started it is revoked, and when Koine stops in order. A cancel sends the cancel chord to the target, and then it releases the held modifiers. If Koine stops without that cleanup, press Escape in the target app, and then press and release each held modifier. A stale or wrong-kind reference raises unavailable. An empty list of held modifiers is an invalid argument."
+  inputStartHold(target: Reference!, modifiers: [InputModifier!]!, opening: InputChord!, cancel: InputChord!, route: InputHoldRoute!): InputHoldReceipt
+  "input:control. Sends one chord to the target of this open hold, with the held modifiers down, and renews the 10-second bound. The chord goes into the event stream of the target, so no other app receives it. On a hold that had ended, Koine sends nothing and reports ENDED with the end. When this call finds that the hold must end, such as after a change of the front app, Koine ends it with its cleanup, sends no event of this call, and reports ENDED. A malformed or wrong-kind reference raises unavailable."
+  inputStepHold(hold: Reference!, chord: InputChord!): InputHoldReceipt
+  "input:control. Renews the 10-second bound of this open hold, and sends nothing. A client that keeps a hold open while its user reads calls it within each 10 seconds. On a hold that had ended, Koine reports ENDED with the end. When this call finds that the hold must end, such as after a change of the front app, Koine ends it with its cleanup and reports ENDED. A malformed or wrong-kind reference raises unavailable."
+  inputRenewHold(hold: Reference!): InputHoldReceipt
+  "input:control. Ends this open hold by releasing the held modifiers, in the reverse order of their press. An app that acts on the release of a modifier, such as a tab switcher, commits its choice. On a hold that had ended, Koine sends nothing and reports ENDED with the end. When this call finds that the hold must end, such as after a change of the front app, Koine ends it with its cleanup, sends no event of this call, and reports ENDED. A malformed or wrong-kind reference raises unavailable."
+  inputConfirmHold(hold: Reference!): InputHoldReceipt
+  "input:control. Ends this open hold without a commit. Koine sends the cancel chord to the target with the held modifiers down, and then it releases them. On a hold that had ended, Koine sends nothing and reports ENDED with the end. When this call finds that the hold must end, such as after a change of the front app, Koine ends it with its cleanup, sends no event of this call, and reports ENDED. A malformed or wrong-kind reference raises unavailable."
+  inputCancelHold(hold: Reference!): InputHoldReceipt
 }
 
 "All fields require input:read. An app process as an input target."
@@ -152,3 +162,39 @@ type InputSpaceSwitchReceipt {
 
 "POSTED: Koine posted Control and the digit at the HID event tap. SHORTCUT_OFF: the shortcut \"Switch to Desktop N\" is off or absent. SHORTCUT_REMAPPED: the shortcut uses another key or other modifiers. NO_SUCH_DESKTOP: there are fewer Mission Control desktops than the number. PROTECTED_FRONT_APP: Koine is the front app. For every outcome except POSTED, Koine posted nothing."
 enum InputSpaceSwitchOutcome { POSTED SHORTCUT_OFF SHORTCUT_REMAPPED NO_SUCH_DESKTOP PROTECTED_FRONT_APP }
+
+"A chord of a hold: one key with the modifiers that the chord adds to the held modifiers. Koine presses the added modifiers around the key, and it leaves the held modifiers down. A modifier that the hold already holds adds nothing."
+input InputChord {
+  key: InputKey!
+  modifiers: [InputModifier!]!
+}
+
+"Where the press and the release of each held modifier go. Every chord of a hold goes into the event stream of the target on both routes. PROCESS: the press and the release go into the event stream of the target too. The session keyboard state does not change, and the target can be in front or in the background. Use it for an app that follows the modifier events in its own event stream. SESSION: Koine posts the press and the release at the HID event tap. The session keyboard state records the modifier as down while the hold lasts, so every app sees it, and the keys and clicks of the user carry it. The target must be the front app at Start. Use it for an app that reads the session keyboard state, such as the recent-tab list of Dia."
+enum InputHoldRoute { PROCESS SESSION }
+
+"Control-authorized output. It says what Koine did with the hold. It does not say what the app did."
+type InputHoldReceipt {
+  "What the operation did."
+  outcome: InputHoldOutcome!
+  "Names the hold for its later calls. Pass it unchanged. Null exactly when the outcome is PROTECTED_TARGET, HOLD_OPEN or TARGET_NOT_FRONT."
+  hold: Reference
+  "How the hold ended. Null while the hold is open, and when hold is null."
+  end: InputHoldEnd
+}
+
+"STARTED: Koine pressed the held modifiers and sent the opening chord. STEPPED: Koine sent the chord. RENEWED: Koine renewed the bound and sent nothing. CONFIRMED: Koine released the held modifiers. CANCELLED: Koine sent the cancel chord and released the held modifiers. ENDED: the hold has ended, and end says how. Koine sent no event of this call. If the hold was open when the call came, the call found its end, and Koine sent the cleanup of that end, as end.cleanup states. A Start after the notice that its grant was revoked sent nothing. PROTECTED_TARGET: the target is Koine itself. HOLD_OPEN: another hold is open. TARGET_NOT_FRONT: a SESSION hold needs the target in front. After PROTECTED_TARGET, HOLD_OPEN and TARGET_NOT_FRONT, Koine sent nothing and started no hold."
+enum InputHoldOutcome { STARTED STEPPED RENEWED CONFIRMED CANCELLED ENDED PROTECTED_TARGET HOLD_OPEN TARGET_NOT_FRONT }
+
+"Control-authorized output. How a hold ended."
+type InputHoldEnd {
+  "Why the hold ended."
+  reason: InputHoldEndReason!
+  "Whether Koine sent every event of the end."
+  cleanup: InputHoldCleanup!
+}
+
+"CONFIRMED: the client confirmed the hold. CANCELLED: the client cancelled the hold. FRONT_APP_CHANGED: another app became the front app after the target had been in front. INACTIVE: 10 seconds passed with no call on the hold. GRANT_REVOKED: the grant that started the hold was revoked. TARGET_ENDED: the target process ended. KOINE_STOPPED: Koine stopped or restarted after the hold started. Koine ended each hold except a CONFIRMED one as a cancel."
+enum InputHoldEndReason { CONFIRMED CANCELLED FRONT_APP_CHANGED INACTIVE GRANT_REVOKED TARGET_ENDED KOINE_STOPPED }
+
+"SENT: Koine sent every event of the end. It cannot see whether the app received them. UNCONFIRMED: Koine could not send every event of the end, or it cannot know whether it did. A held modifier can still be down. Press Escape in the target app, and then press and release each held modifier."
+enum InputHoldCleanup { SENT UNCONFIRMED }

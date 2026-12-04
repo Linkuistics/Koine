@@ -67,13 +67,20 @@ public let desktopDisclosuresFeature = "desktop-disclosures-v1"
 /// as Koine 0.5.0, refuses that provider before it loads and keeps its bundled desktop selected.
 public let desktopDisclosuresV2Feature = "desktop-disclosures-v2"
 
+/// The host feature that says this host's native grant views and its management disclosure catalogue
+/// state the `input:control` text of Koine 0.9.0, with the reach of a hold (`CapabilityDisclosures`;
+/// docs/specs/app-input.md, "Versions and composition"). Input 1.1.0 requires it. A host that lacks it,
+/// such as Koine 0.8.0, refuses that provider before it loads rather than show a grant with less than
+/// its reach.
+public let inputDisclosuresFeature = "input-disclosures-v1"
+
 /// Host features a provider may require: `additional-capabilities-v1`, carried by
 /// framework minor 1 (docs/specs/machine.md, "Additional capability requirements"),
-/// `first-party-selection-v1`, `workspace-native-disclosures-v1`, `desktop-disclosures-v1` and
-/// `desktop-disclosures-v2`, which need no framework minor.
+/// `first-party-selection-v1`, `workspace-native-disclosures-v1`, `desktop-disclosures-v1`,
+/// `desktop-disclosures-v2` and `input-disclosures-v1`, which need no framework minor.
 public let koineHostFeatures: Set<String> = [
     ProviderDescriptor.additionalCapabilitiesFeature, firstPartySelectionFeature, workspaceNativeDisclosuresFeature,
-    desktopDisclosuresFeature, desktopDisclosuresV2Feature,
+    desktopDisclosuresFeature, desktopDisclosuresV2Feature, inputDisclosuresFeature,
 ]
 
 /// An identifier and prefix reserved to a shipped provider. Names beneath a

@@ -82,3 +82,62 @@ and G tests.
 - `held-interactions-k9` changed the order of a call on an open hold and the
   meaning of `ENDED`, after the design review. Its running log gives the
   reasons.
+
+## Decisions (running log)
+
+- **The served schema is the whole design, verbatim.** The design file is the
+  contract, and `theServedSDLIsTheDesign` holds the served file to it. So the
+  served descriptions already name the revocation end, and the 0.9.0
+  disclosure names it too. `hold-lifecycle-k5` serves that end before the
+  release. The spec's status line says which end this tree does not serve yet.
+- **The input manifest stays at framework minimum minor 1.** It requires
+  `additional-capabilities-v1` and `input-disclosures-v1`. `hold-lifecycle-k5`
+  adds minor 2 and `grant-bound-lifetimes-v1`, as its task file states.
+- **The compatibility pairs stay with acceptance.** `verify-compat-pairs.py`
+  pins input 1.0.0 in its cases. The N seam belongs to
+  `held-interactions-acceptance-k6`, whose task file names the pairs. This
+  leaf gates on `swift test`.
+- **The lifecycle is one file with no input types.**
+  `Logic/InteractionLifecycle.swift` holds the reference, the bound, the front
+  rule and the kept ends, generic over the interaction. `Logic/Hold.swift`
+  holds the events of a hold, the cleanup and the order of the steps. The menus
+  provider can link the first file by symlink, as input links
+  `PostingConsent.swift` from desktop.
+- **The logic follows the pattern of `Keystroke.perform`.** The native part
+  passes the consent, the lookup, the front app and the event creation as
+  closures. The logic returns the posts with their routes. So an L test
+  can show that a step never read the consent, and that a refusal created no
+  event.
+- **A cancel chord posts whole or not at all, and a release posts each event
+  that macOS creates.** A partial chord could leave a key down. An end without
+  consent or with a missing event records `UNCONFIRMED`, as the spec states.
+- **The run is 32 lowercase hexadecimal digits, and the serial has no leading
+  zero.** The spec fixes no form. A reference with another well-formed run is a
+  hold of an earlier run. Any other text is malformed.
+- **The composed design gains the hold definitions in input's own order.**
+  The five mutations follow `inputSwitchSpace`, and the seven types follow
+  `InputSpaceSwitchOutcome`. The Koine 0.7.0 composition stays as it was
+  released. Its test now shows that the served schema adds exactly the hold
+  coordinates to it, as the desktop compositions did for desktop 1.0.2.
+- **The L and G seams pass.** `InputProviderLogicTests` run 79 tests, 30 of
+  them new in `HoldTests` and `InteractionLifecycleTests`. `InputHoldTests`
+  holds the G cases, and the composition tests pass with the digest.
+  `task design:app-input-check` passes, and `task check:provider-catalogue`
+  passes on the signed app.
+- **`swift test` fails in two places that this leaf does not touch.**
+  `WorkspaceApplicationLocationTests` expects the error wording that macOS 27
+  changed, as earlier commits record. `MenusProviderTests.aStaleTargetIsUnavailable`
+  fails because this host now holds Accessibility consent and posting access
+  (`AXIsProcessTrusted` and `CGPreflightPostEventAccess` both return true).
+  With consent, the test expects `unavailable`. The menus read checks the
+  Koine process identifier first (`MenuRead.swift:52`), so it reports
+  `PROTECTED_TARGET` for the stale reference to the test process.
+  `release-0-9-0-k7` now files that issue.
+- **`task check:docs` reports one broken link, from earlier work.** It is the
+  link in `ORDERING-PROVENANCE-RESULTS.md` that `held-interactions-k9`
+  recorded. The new anchor `#holding-modifier-keys` resolves.
+- **This leaf cuts no adversarial review.** The design had its adversarial
+  review in `held-interactions-k8`. The implementation follows the steps of the
+  spec, and an L test holds each step and each end. The acceptance leaf runs
+  independent witnesses in a VM and on Antony's Mac before the release. So a
+  fresh reviewer would repeat a challenge that already ran, and another follows.

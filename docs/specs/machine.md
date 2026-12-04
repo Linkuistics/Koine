@@ -1835,6 +1835,11 @@ schema 1.0.0 in the bundle `Menus.koineprovider`. Its signing identifier is
 reserved-only. Every released host keeps the menus slot reserved-only, so it
 refuses a menus bundle before load with the reason `reserved-only`.
 
+For Koine 0.9.0, this tree moves input to release 1.1.0 and schema 1.1.0, in
+the same bundle with the same signing identifier. Input 1.1.0 requires
+`input-disclosures-v1`, so the released 0.7.0 and 0.8.0 hosts refuse it before
+load.
+
 Only the exact pair of identifier and prefix can claim a shipped slot. Koine
 refuses only the claimant in each of these cases:
 
@@ -2209,12 +2214,13 @@ advertises no new feature. The two sentences are these:
 <!-- tc: on -->
 
 Held interactions widen the `input:control` text in Koine 0.9.0, as the
-[app input spec](app-input.md#holds) designs them. This tree does not serve
-the new text yet. The host serves it in `CapabilityDisclosures`, and all three
-native grant views and management use it.
+[app input spec](app-input.md#holds) designs them. This tree serves the new
+text in `CapabilityDisclosures`, and all three native grant views and
+management use it.
 
 Only with this text does the host
-advertise `input-disclosures-v1`, which input 1.1.0 requires. Koine revokes no
+advertise `input-disclosures-v1`, which input 1.1.0 requires. This tree
+advertises it. Koine revokes no
 existing grant and asks for no new authorisation. A grant from an earlier
 version gets the wider reach, and the text says so. The `input:read` text stays
 as in Koine 0.7.0.

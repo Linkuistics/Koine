@@ -1,8 +1,9 @@
 # App input
 
 **This design delivered app input in Koine 0.7.0, and it adds held
-interactions in Koine 0.9.0. This tree serves target capture, chords and Space
-switching. It does not serve holds yet.**
+interactions in Koine 0.9.0. This tree serves target capture, chords, Space
+switching and the five hold operations. It does not serve the end on a
+revocation yet, because that end needs provider framework minor 2.**
 
 App input is the first input provider. Release 1.0.0 with schema 1.0.0
 captures a target app, and it sends one chord to that app, in front or in the
@@ -559,18 +560,28 @@ records this placement and the alternatives.
 ### The hold logic and its seam
 
 The lifecycle is a pure state machine in the logic module of the input
-provider. It takes the current hold and one event as plain values. The events
-are a client call, a change of the front app, a time, a revocation notice, an
-orderly stop and an ended target. It returns the next hold, the receipt and
-the posts to make. Each post names its events and its route.
+provider. It keeps the open hold and the kept ends, and it takes one event at a
+time. The events are a client call, a change of the front app, a time, a
+revocation notice, an orderly stop and an ended target. Each time is a plain
+duration on the continuous clock. The logic returns the receipt and the posts
+to make. Each post names its events and its route.
 
 The native part of the provider owns every effect and every source of change.
 It reads the consent, resolves targets, observes `NSWorkspace`, runs the timer
-and posts the events. It feeds each event to the logic in one turn of the main
-thread, and then it makes the posts that the logic returned. That boundary is
-the seam of the L tests. A test feeds plain events, with a test clock, and it
-compares the posts and the receipts. So no L test posts an event, and no L test
-waits for a real timer.
+and posts the events. It passes each read and the creation of the events to the
+logic as a function. The logic calls each function only at its step. It feeds
+each event to the logic in one turn of the main thread, and then it makes the
+posts that the logic returned.
+
+That boundary is the seam of the L tests. A test feeds plain events, with a
+test clock, and it compares the posts and the receipts. It also records which
+reads the logic made, so it shows the order of the steps. So no L test posts an
+event, and no L test waits for a real timer.
+
+The reference, the bound, the front rule and the kept ends are in one file,
+`Logic/InteractionLifecycle.swift`, which names no type of the input provider.
+The events of a hold, its cleanup and the order of its steps are in
+`Logic/Hold.swift`.
 
 ### Recovery after a crash
 
@@ -921,6 +932,22 @@ Held interactions use the same seams, as Antony agreed in `plan-k1`:
 - **H.** The scheduled tests on Antony's Mac. At acceptance, the signed
   candidate does one walk with Confirm and one with Cancel in Dia, on the
   session route. Antony sets the time and approves the exact actions.
+
+The L and G seams pass for the hold operations and for the four ends that the
+input provider sees itself. The revocation end, its notice and the framework
+cases come with framework minor 2.
+[InteractionLifecycleTests](../../Tests/InputProviderLogicTests/InteractionLifecycleTests.swift)
+hold the hold reference, the limit of 256 ends, the bound and the front rule.
+[HoldTests](../../Tests/InputProviderLogicTests/HoldTests.swift) hold the
+events of a hold with their routes, and the refusals of Start in order. They
+also hold each call, each of the four ends and the cleanup that Koine cannot
+post in full.
+
+[InputHoldTests](../../Tests/KoineServerTests/InputHoldTests.swift) hold the
+authority, the descriptions, the served disclosure and the refusal by a host
+without `input-disclosures-v1`. They call a hold operation only where Koine
+refuses before it posts. A hold reference of an earlier run reports `ENDED`
+with `KOINE_STOPPED` on a host without consent too.
 
 ## Out of scope
 

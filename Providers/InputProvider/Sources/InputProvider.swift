@@ -40,20 +40,44 @@ final class InputProviderFactory: NSObject, ProviderFactory {
                 additionalRequirements: desktopControl
             ),
         ]
+        // The five hold operations and every field of their receipt need input:control (docs/specs/app-input.md,
+        // "Authority, consent and failures").
+        fields += [
+            ("Mutation.inputStartHold", "startHold"), ("Mutation.inputStepHold", "stepHold"),
+            ("Mutation.inputRenewHold", "renewHold"), ("Mutation.inputConfirmHold", "confirmHold"),
+            ("Mutation.inputCancelHold", "cancelHold"),
+            ("InputHoldReceipt.outcome", "parent.outcome"), ("InputHoldReceipt.hold", "parent.hold"),
+            ("InputHoldReceipt.end", "parent.end"), ("InputHoldEnd.reason", "parent.reason"),
+            ("InputHoldEnd.cleanup", "parent.cleanup"),
+        ].map { ProviderFieldRegistration(coordinate: $0.0, resolverId: $0.1, authority: .control) }
+        // A host without input-disclosures-v1 states a narrower input:control, so it refuses this release before
+        // load (docs/adr/native-workspace-requires-disclosure-capable-host.md).
         return ProviderDescriptor(
             providerId: "input", graphQLPrefix: "Input", schemaSDL: inputSchemaSDL, fields: fields,
-            requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature]
+            requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature, inputDisclosuresFeature]
         )
     }
 
     func makeProvider() -> any Provider { InputProvider() }
 }
 
-/// Every reference is resolved again against the system on each use. The provider keeps no state between calls.
-final class InputProvider: Provider, Sendable {
-    func start() async throws {}
+/// The host feature that says the native grant views and the management catalogue of the host state the
+/// `input:control` text of Koine 0.9.0, with the reach of a hold (docs/specs/app-input.md, "Versions and composition").
+let inputDisclosuresFeature = "input-disclosures-v1"
 
-    func stop() async {}
+/// Every reference is resolved again against the system on each use. The one state between calls is the hold, which
+/// the driver keeps on the main actor.
+final class InputProvider: Provider, Sendable {
+    private let holds = HoldDriver()
+
+    func start() async throws {
+        await MainActor.run { holds.observe() }
+    }
+
+    /// The host calls this when Koine quits in order. It ends an open hold as a cancel.
+    func stop() async {
+        await MainActor.run { holds.stop() }
+    }
 
     func resolve(_ request: ResolutionRequest) async -> ResolutionResult {
         let prefix = "parent."
@@ -72,6 +96,15 @@ final class InputProvider: Provider, Sendable {
                 request.arguments["target"], key: request.arguments["key"], modifiers: request.arguments["modifiers"]
             )
         case "switchSpace": return await switchSpace(request.arguments["number"])
+        case "startHold": return await startHold(request.arguments)
+        case "stepHold":
+            guard let chord = Self.chord(request.arguments["chord"]) else {
+                return failed("The argument is not a chord, so Koine sent nothing.")
+            }
+            return await callHold(.step(chord), request.arguments["hold"])
+        case "renewHold": return await callHold(.renew, request.arguments["hold"])
+        case "confirmHold": return await callHold(.confirm, request.arguments["hold"])
+        case "cancelHold": return await callHold(.cancel, request.arguments["hold"])
         default: return .failure(ProviderFailure(kind: .unknownResolver, message: "No such resolver."))
         }
     }
@@ -80,7 +113,7 @@ final class InputProvider: Provider, Sendable {
 
     /// How Koine recognises itself: this process, and the bundle identifier of the application that loaded the
     /// provider.
-    private static var koine: KoineIdentity {
+    static var koine: KoineIdentity {
         KoineIdentity(pid: getpid(), bundleIdentifier: Bundle.main.bundleIdentifier)
     }
 
@@ -136,7 +169,7 @@ final class InputProvider: Provider, Sendable {
     /// The incarnation from the kernel's record of the process, and the app facts from `NSRunningApplication`. A
     /// process that `NSRunningApplication` does not report is live but not an app.
     /// https://developer.apple.com/documentation/appkit/nsrunningapplication/init(processidentifier:)
-    private static func lookup(_ process: ProcessIncarnation) -> TargetLookup {
+    static func lookup(_ process: ProcessIncarnation) -> TargetLookup {
         switch processStart(of: process.pid) {
         case .absent: return .gone
         case .unreadable(let reason): return .unreadable(reason)
@@ -164,15 +197,8 @@ final class InputProvider: Provider, Sendable {
         guard case .string(let name)? = key, let key = InputKey(rawValue: name) else {
             return failed("The argument is not a key, so Koine sent nothing.")
         }
-        guard case .list(let values)? = modifiers else {
+        guard let list = Self.modifiers(modifiers) else {
             return failed("The argument is not a list of modifiers, so Koine sent nothing.")
-        }
-        var list: [InputModifier] = []
-        for value in values {
-            guard case .string(let name) = value, let modifier = InputModifier(rawValue: name) else {
-                return failed("The argument is not a list of modifiers, so Koine sent nothing.")
-            }
-            list.append(modifier)
         }
         // The core checks the envelope, so a reference here is a koine:// text. Another provider's reference parses
         // as no input target. The post is CGEventPostToPid, which the SDK header CGEvent.h describes as a post
@@ -200,7 +226,7 @@ final class InputProvider: Provider, Sendable {
     /// and the route probe create them. Koine puts no tag in the events. Nil when macOS does not create the source or
     /// an event.
     /// https://developer.apple.com/documentation/coregraphics/cgevent/init(keyboardeventsource:virtualkey:keydown:)
-    private static func events(_ chord: [ChordEvent]) -> [CGEvent]? {
+    static func events(_ chord: [ChordEvent]) -> [CGEvent]? {
         guard let source = CGEventSource(stateID: .combinedSessionState) else { return nil }
         var events: [CGEvent] = []
         for item in chord {
@@ -210,6 +236,77 @@ final class InputProvider: Provider, Sendable {
             events.append(event)
         }
         return events
+    }
+
+    // MARK: Holds
+
+    /// `inputStartHold`. The steps and their order are `Holds.start`, in one turn of the main actor with the posts.
+    private func startHold(_ arguments: [String: ProviderValue]) async -> ResolutionResult {
+        guard let modifiers = Self.modifiers(arguments["modifiers"]) else {
+            return failed("The argument is not a list of modifiers, so Koine sent nothing.")
+        }
+        guard let opening = Self.chord(arguments["opening"]), let cancel = Self.chord(arguments["cancel"]) else {
+            return failed("The argument is not a chord, so Koine sent nothing.")
+        }
+        guard case .string(let name)? = arguments["route"], let route = HoldRoute(rawValue: name) else {
+            return failed("The argument is not a route, so Koine sent nothing.")
+        }
+        // The core checks the envelope, so a reference here is a koine:// text. Another provider's reference parses
+        // as no input target.
+        guard case .reference(let uri)? = arguments["target"] else { return unavailable(Keystroke.malformed) }
+        let koine = Self.koine
+        let result = await MainActor.run {
+            holds.start(target: uri, modifiers: modifiers, opening: opening, cancel: cancel, route: route, koine: koine)
+        }
+        return receipt(result)
+    }
+
+    /// `inputStepHold`, `inputRenewHold`, `inputConfirmHold` and `inputCancelHold`. The steps and their order are
+    /// `Holds.call`, in one turn of the main actor with the posts.
+    private func callHold(_ call: HoldCall, _ hold: ProviderValue?) async -> ResolutionResult {
+        guard case .reference(let uri)? = hold else { return unavailable(Holds.malformed) }
+        return receipt(await MainActor.run { holds.call(call, hold: uri) })
+    }
+
+    private func receipt(_ result: Result<HoldReceipt, HoldFailure>) -> ResolutionResult {
+        switch result {
+        case .success(let receipt):
+            let end = receipt.end.map { end -> ProviderValue in
+                .object(["reason": .string(end.reason.rawValue), "cleanup": .string(end.cleanup.rawValue)])
+            }
+            return .success(
+                .object([
+                    "outcome": .string(receipt.outcome.rawValue),
+                    "hold": receipt.hold.map(ProviderValue.reference) ?? .null,
+                    "end": end ?? .null,
+                ])
+            )
+        case .failure(.invalidModifiers): return invalid("modifiers must name at least one modifier to hold.")
+        case .failure(.permission(let message)): return .failure(.osPermission("accessibility", message: message))
+        case .failure(.unavailable(let message)): return unavailable(message)
+        case .failure(.unreadable(let reason)): return failed("The process could not be read: \(reason).")
+        case .failure(.eventNotCreated):
+            return failed("macOS did not create the keyboard events, so Koine sent nothing.")
+        }
+    }
+
+    /// A list of `InputModifier` values, as the core passes enum values: their names, as strings.
+    private static func modifiers(_ value: ProviderValue?) -> [InputModifier]? {
+        guard case .list(let values)? = value else { return nil }
+        var list: [InputModifier] = []
+        for value in values {
+            guard case .string(let name) = value, let modifier = InputModifier(rawValue: name) else { return nil }
+            list.append(modifier)
+        }
+        return list
+    }
+
+    /// An `InputChord` object: a key and the modifiers that the chord adds.
+    private static func chord(_ value: ProviderValue?) -> HoldChord? {
+        guard case .object(let fields)? = value, case .string(let name)? = fields["key"],
+            let key = InputKey(rawValue: name), let modifiers = modifiers(fields["modifiers"])
+        else { return nil }
+        return HoldChord(key: key, modifiers: modifiers)
     }
 
     // MARK: Space switching
@@ -259,7 +356,7 @@ final class InputProvider: Provider, Sendable {
     /// process needs posting access, as the post at the HID event tap does (docs/verification/keystroke-route-vm.md).
     /// https://developer.apple.com/documentation/applicationservices/1460720-axisprocesstrusted
     /// https://developer.apple.com/documentation/coregraphics/cgpreflightposteventaccess()
-    private static func postingConsent() -> PostingConsent {
+    static func postingConsent() -> PostingConsent {
         PostingConsent(accessibility: AXIsProcessTrusted(), posting: CGPreflightPostEventAccess())
     }
 

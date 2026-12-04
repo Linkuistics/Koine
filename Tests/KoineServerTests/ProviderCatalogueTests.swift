@@ -163,10 +163,10 @@ import Testing
         // are separate artifacts.
         #expect(workspace.release == ProviderVersion("1.0.2") && workspace.schema == ProviderVersion("1.0.2"))
         #expect(workspace.signingIdentifier == "dev.antony.Koine.provider.workspace")
-        // Input 1.0.0 is the first input provider, in Koine 0.7.0.
+        // Input 1.1.0 adds holds to the first input provider, in Koine 0.9.0.
         let input = try #require(catalogue.entry(for: "input")?.baseline)
         #expect(input.bundleName == "Input.koineprovider")
-        #expect(input.release == ProviderVersion("1.0.0") && input.schema == ProviderVersion("1.0.0"))
+        #expect(input.release == ProviderVersion("1.1.0") && input.schema == ProviderVersion("1.1.0"))
         #expect(input.signingIdentifier == "dev.antony.Koine.provider.input")
         // Menus 1.0.0 is the first menus provider, in Koine 0.8.0.
         let menus = try #require(catalogue.entry(for: "menus")?.baseline)

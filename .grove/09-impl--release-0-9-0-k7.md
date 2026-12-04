@@ -26,6 +26,10 @@ Release Koine 0.9.0 with held interactions through the Homebrew cask.
   operations act during a hold" of `docs/specs/app-input.md` states it.
 - Each case that acceptance deferred is a GitHub issue. So is each review
   finding that does not break the happy path.
+- One issue holds the failure of `MenusProviderTests.aStaleTargetIsUnavailable`
+  on a host with Accessibility consent. The menus read refuses the Koine
+  process by its process identifier before it checks the start instant. The
+  running log of `input-holds-k4` holds the evidence.
 
 ## Notes
 

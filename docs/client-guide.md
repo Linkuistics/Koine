@@ -553,6 +553,68 @@ The four events pass the session event tap, so a keyboard tap of your client see
 
 Three cases can send Control and the digit to the front app instead. The shortcut setting or the desktops can change in the instant before macOS reads the chord. macOS may not have applied a shortcut setting yet. With several displays, macOS can number the desktops in another way than Koine, which counts them in the order that the window server reports.
 
+## Holding modifier keys
+
+Koine 0.9.0 serves holds from the [app input spec](specs/app-input.md#holds). A hold keeps one or more modifier keys down in one app across several calls, as Dia's list of recent tabs needs. Your client owns the walk: its keys, its overlay and its labels. Koine owns the hold and its cleanup. A Koine 0.8.0 host does not serve holds, so introspect the schema before you use the [operations](design/input-operations.graphql).
+
+Each of the five operations needs `input:control`, and each returns an `InputHoldReceipt`:
+
+- `inputStartHold` presses the held modifiers and sends the opening chord. It also names the cancel chord, which Koine sends to end the hold without a commit.
+- `inputStepHold` sends one chord with the held modifiers down.
+- `inputRenewHold` sends nothing. It renews the inactivity bound.
+- `inputConfirmHold` releases the held modifiers. An app that acts on the release, such as a tab switcher, commits its choice.
+- `inputCancelHold` sends the cancel chord, and then it releases the held modifiers.
+
+```graphql
+mutation OpenRecentTabs($target: Reference!) {
+  inputStartHold(target: $target, modifiers: [CONTROL], opening: { key: TAB, modifiers: [] },
+    cancel: { key: ESCAPE, modifiers: [] }, route: SESSION) { outcome hold end { reason cleanup } }
+}
+```
+
+Keep the `hold` reference of the receipt, and pass it unchanged to each later call. A chord of a hold is an `InputChord`: a key and the modifiers that the chord adds to the held modifiers. For Dia, a step is Tab, or Tab with Shift added.
+
+### The two routes
+
+Name a route at Start. Every chord of a hold goes into the event stream of the target on both routes, so no other app receives a chord. The route decides where the press and the release of each held modifier go:
+
+- `PROCESS`: into the event stream of the target too. No event of the hold reaches another app, and the session keyboard state does not change. The target can be in front or in the background. Zed's tab switcher follows the modifier events in its own event stream, so this route serves it.
+- `SESSION`: at the HID event tap. The session keyboard state records the held modifiers until the hold ends, so every app sees them as down. The keys and clicks of your user carry them, and a click becomes a Control-click, for example. Dia reads the session keyboard state for its list of recent tabs, so this route serves it.
+
+A session hold needs the target in front, so Start reports `TARGET_NOT_FRONT` for a target in the background. Koine never brings the target to the front. When your user expects the app in front, focus it first with a desktop operation under `desktop:control`.
+
+### Outcomes and ends
+
+Start reports `PROTECTED_TARGET` for Koine itself, `HOLD_OPEN` while another hold is open, and `TARGET_NOT_FRONT`. After each of the three, Koine sent nothing, and the receipt holds no hold reference. Koine keeps at most one open hold.
+
+Koine ends an open hold as a cancel in four cases that your client did not choose:
+
+- `FRONT_APP_CHANGED`: another app comes to the front after the target has been in front. If your client activates its own app for an overlay, Koine ends the hold.
+- `INACTIVE`: 10 seconds pass after the last Start, Step or Renew. While your user reads the list without a step, call `inputRenewHold` within each 10 seconds.
+- `GRANT_REVOKED`: the user revokes the grant that started the hold. This end comes with the release of Koine 0.9.0.
+- `KOINE_STOPPED`: Koine quits in order.
+
+An end as a cancel sends the cancel chord to the target, and then it releases the held modifiers. When the target process ends, the reason is `TARGET_ENDED`. Then Koine sends only the release of a session hold.
+
+A later call on an ended hold reports `ENDED`, and `end` gives the reason and the cleanup. The call itself can find the end, such as a change of the front app. Then Koine sent the cleanup of that end and no event of the call. A call reads the stored end before it reads the consent, so it reports `ENDED` without Accessibility consent too. A hold reference from an earlier run of Koine reports `KOINE_STOPPED`.
+
+The cleanup `SENT` says that Koine posted every event of the end. It does not say what the app did. The cleanup `UNCONFIRMED` says that Koine could not post every event, or cannot know whether it did. Then a held modifier can still be down.
+
+### Chords during a hold
+
+Send each chord of a walk with `inputStepHold`. Do not send a chord with `inputSendKeystroke` or switch a Space during a hold. A chord ends with the release of its own modifiers, and its key events carry only its own flags. So an app that follows its own events can act as on the release of the hold. A Space switch posts Control at the HID event tap, so it can clear a session hold of Control.
+
+Koine does not end the hold for either operation. The hold stays open until one of its ends.
+
+### Recovery after a crash
+
+If Koine crashes during a hold, a modifier can stay down. On the session route, every app then sees it as down. Tell your user to recover in two steps:
+
+1. Press Escape in the target app.
+2. Press and release each held modifier, such as Control.
+
+Koine keeps a hold in memory only, so a restart replays nothing.
+
 ## Reading app menus
 
 Koine 0.8.0 serves target capture and the two reads of the [app menus spec](specs/app-menus.md). A Koine 0.7.0 host does not serve them, so introspect the schema before you use the [operations](design/menus-operations.graphql). Your client owns the filtering, the search and the presentation of the items.

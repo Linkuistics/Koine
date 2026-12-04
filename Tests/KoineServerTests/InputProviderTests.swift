@@ -108,7 +108,7 @@ import Testing
         #expect(input["state"] as? String == "ACTIVE")
         #expect(input["origin"] as? String == "BUNDLED")
         #expect(input["selection"] as? String == "SELECTED")
-        #expect(input["version"] as? String == "1.0.0" && input["schemaVersion"] as? String == "1.0.0")
+        #expect(input["version"] as? String == "1.1.0" && input["schemaVersion"] as? String == "1.1.0")
         #expect(input["reason"] is NSNull, "a healthy shipped row carries no reason")
         await harness.stop()
     }
@@ -124,8 +124,8 @@ import Testing
 
     // MARK: The served contribution
 
-    /// The bundle serves the whole design, verbatim: the design body after its header comment, the Space switch
-    /// included.
+    /// The bundle serves the whole design, verbatim: the design body after its header comment, the Space switch and
+    /// the hold operations included.
     @Test func theServedSDLIsTheDesign() throws {
         let served = try String(
             contentsOf: WorkspaceProviderTests.repository.appending(path: "Providers/InputProvider/schema.graphql"),
@@ -138,6 +138,7 @@ import Testing
         }
         #expect(body(served) == body(design))
         #expect(served.contains("  inputSwitchSpace(number: Int!): InputSpaceSwitchReceipt"))
+        #expect(served.contains("  inputCancelHold(hold: Reference!): InputHoldReceipt"))
     }
 
     /// The served descriptions state the reach and the limits of a chord, and the read type states its capability.

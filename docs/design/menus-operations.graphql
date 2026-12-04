@@ -1,5 +1,5 @@
 # Example client operations for the menus 1.0.0 design of the app menu bar (menus-schema.graphql).
-# task design:app-menus-check validates every operation here against the core, desktop 1.0.2, input 1.0.0, menus 1.0.0 and
+# task design:app-menus-check validates every operation here against the core, desktop 1.0.2, input 1.1.0, menus 1.0.0 and
 # workspace 1.0.2, composed.
 
 # Front target: menus:read. A client reads the front app when its user starts an interaction. A null ref means that the

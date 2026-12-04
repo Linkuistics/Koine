@@ -72,6 +72,12 @@ A press sends no keystroke, and Koine never brings the app to the front. An app 
 
 One VM run accepts the app menu bar. It reads six apps and the Apple menu, and it presses items in three apps and the Apple menu. The notarised 0.8.0 bundle passed it too ([record](docs/verification/app-menus-acceptance-vm.md)). In the compatibility pairs, the released 0.7.0 host refuses menus 1.0.0 ([record](docs/verification/app-menus-compatibility.md)).
 
+Koine 0.9.0 adds holds to app input, with input 1.1.0. A client with `input:control` calls `inputStartHold` to hold modifier keys down in a captured app across several calls, as Dia's list of recent tabs needs. Then it calls `inputStepHold` for each chord of the walk, `inputRenewHold` while its user reads, and `inputConfirmHold` or `inputCancelHold` to end the hold.
+
+Every chord of a hold goes into the event stream of the target. On the process route, the held modifiers go there too. On the session route, Koine posts them at the HID event tap, so every app sees them as down until the hold ends. A session hold needs the target in front, and Koine never brings it to the front.
+
+Koine ends a hold as a cancel when another app comes to the front, after 10 seconds with no call, and when Koine quits. The end on a revocation of the grant comes before the release. The Settings window states the reach of a hold before a person grants `input:control`, and input 1.1.0 requires the host feature `input-disclosures-v1`. The [client guide](docs/client-guide.md#holding-modifier-keys) describes the routes, the ends and the recovery after a crash.
+
 Koine 0.4.0 implements the
 [selection of independently updated first-party providers](docs/specs/machine.md#first-party-provider-selection)
 of the workflow extension. At startup, it chooses one compatible bundle for each

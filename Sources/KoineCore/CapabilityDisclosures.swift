@@ -45,23 +45,30 @@ public enum CapabilityDisclosures {
         gets this reach too.
         """
 
-    /// Input control: the reach of a chord to any app and of the Space switch, which Koine 0.7.0 adds
-    /// (docs/specs/machine.md, "Capability disclosures"). No earlier host serves an input capability, so no earlier
-    /// grant gets this reach, and input needs no disclosure feature of the host.
+    /// Input control: the reach of a chord to any app, of a hold and of the Space switch, in the text of Koine 0.9.0
+    /// (docs/specs/machine.md, "Capability disclosures"). Only with this text does the host advertise
+    /// `input-disclosures-v1`, which input 1.1.0 requires. A grant from Koine 0.7.0 or 0.8.0 that holds input:control
+    /// gets the reach of a hold too, and the text says so.
     public static let inputControl = """
         Sends a chord, one key with modifier keys such as Command-L, to a chosen app, in front or in the \
         background. The app acts as if the user pressed the keys. So a chord sent to a terminal can type and \
         run commands as the user. A chord can also make any app do what its keyboard shortcuts do, such as \
         close a window or send a message. It can change a setting in System Settings, and it can answer a \
-        consent, password or security prompt of macOS. It types no text string. Koine never brings an app to \
-        the front, and it never sends a chord to itself. An app in the background can ignore a chord, act on a \
-        window behind other apps, or come to the front. No other app receives the chord. With desktop:control \
-        too, it switches to Mission Control desktop 1 to 9 by posting Control and the digit, as the keyboard \
-        does. It first checks that the shortcut is on and that the Mission Control desktop exists. The \
-        shortcut setting or the Mission Control desktops can change in the instant before macOS reads the \
+        consent, password or security prompt of macOS. It types no text string. It can also hold modifier keys \
+        down in a chosen app across several steps, as for a list of recent tabs. A hold can reach the whole \
+        session. Then every app sees the keys as down, and the keys and clicks of the user carry them until the \
+        hold ends. Koine ends a hold when another app comes to the front, or after 10 seconds with no call from \
+        the client. It also ends a hold when this grant is revoked, and when Koine quits. If Koine crashes \
+        during a hold, press Escape in that app, and then press and release each held key. Koine never brings \
+        an app to the front, and it never sends a chord to itself. An app in the background can ignore a chord, \
+        act on a window behind other apps, or come to the front. No other app receives the chord. With \
+        desktop:control too, it switches to Mission Control desktop 1 to 9 by posting Control and the digit, as \
+        the keyboard does. It first checks that the shortcut is on and that the Mission Control desktop exists. \
+        The shortcut setting or the Mission Control desktops can change in the instant before macOS reads the \
         chord. Then the front app can receive Control and the digit instead. The front app can also receive \
         them when macOS has not applied a shortcut setting yet. It can receive them too when macOS numbers the \
-        desktops of several displays differently from Koine.
+        desktops of several displays differently from Koine. A grant from an earlier Koine version that holds \
+        input:control gets this reach too.
         """
 
     /// Input read: the reach of target capture, which Koine 0.7.0 adds.
