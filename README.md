@@ -449,16 +449,21 @@ registrations of those it selects into the schema; nothing else is searched. A
 provider's fields require `<providerId>:read` or `<providerId>:control`, which
 also appear in `koine.availableCapabilities`.
 
-Every manifest field is required (`Fixtures/FixtureProvider/manifest.json` is an
+<!-- tc: on -->
+
+A manifest requires every field (`Fixtures/FixtureProvider/manifest.json` is an
 example): `providerId`, `graphQLPrefix`, `version`, `schemaVersion`,
 `architectures`, `minimumOS`, `minimumSwiftRuntime`, `framework` (`major`,
 `minimumMinor`), `requiredFeatures`, `principalClass` and `library`. The host
-states what it supplies: framework 1.1 (`HostCompatibility`, held equal to
-`ProviderAPI/Info.plist` by a test) and its feature set (`koineHostFeatures`:
-`additional-capabilities-v1`, which a field's additional read or control
-requirements need, docs/specs/machine.md, "Additional capability requirements";
-and `first-party-selection-v1`, which every newly published update of a shipped
-identity declares so that an earlier host refuses it before `dlopen`).
+states what it supplies. It supplies framework 1.1 (`HostCompatibility`, which a
+test holds equal to `ProviderAPI/Info.plist`) and its feature set
+(`koineHostFeatures`). The set holds `additional-capabilities-v1`, which the
+additional read or control requirements of a field need (docs/specs/machine.md,
+"Additional capability requirements"). It also holds `first-party-selection-v1`.
+Every newly published update of a shipped identity declares that feature, so an
+earlier host refuses the update before `dlopen`.
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 **The native loader** (`KoineProviderLoader`) refuses a bundle before any of its
 code runs wherever it can, since dylib initializers run inside `dlopen`. Trust
@@ -641,24 +646,34 @@ mutates the catalogue and requires each mutation to be reported.
 
 ### Binary compatibility pairs
 
+<!-- tc: on -->
+
 `task compat` is the repeatable recipe behind
 `docs/verification/binary-compatibility.md`. `scripts/build-compat-pairs.sh`
-builds two independent revisions under `.build/compat/<configuration>/`, each in
-a tree of its own with its own build directory: `baseline`, extracted from the
-**released** revision (the tag `v0.1.0`; `KOINE_BASELINE_REVISION` names another),
-and `newer`, a copy of this working tree. The baseline is built by
-`scripts/build-baseline-host.sh`, also `task compat:baseline`, so any check that
-needs the pre-extension host reuses the same build; it is never this tree with
-edits. Each tree builds its framework, its fixture and variants, its desktop
-provider and `KoineCompatibilityHost` (`Fixtures/CompatibilityHost`), a headless
-host that serves one data directory's per-user provider root, and an optional
-second directory standing in for `Contents/PlugIns`, until its standard input
-ends. It is test material: `scripts/build-app.sh` does not ship it and it adds
-no API. `later/` holds later revisions of the fixture, from the newer tree's
-source, each compiled against a named revision's framework;
-`FIXTURE_ADDITIONAL` (`Fixtures/FixtureProvider/build.sh`) is the one that uses
-the additional-capabilities feature. `CONFIGURATION=release task compat` does the
+builds two independent revisions under `.build/compat/<configuration>/`. Each has
+its own tree and its own build directory.
+
+`baseline` comes from the **released**
+revision, the tag `v0.1.0`, or the revision that `KOINE_BASELINE_REVISION` names.
+`newer` is a copy of this working tree. `scripts/build-baseline-host.sh`, also
+`task compat:baseline`, builds the baseline, so each check that needs the
+pre-extension host reuses the same build. The baseline is never this tree with
+edits.
+
+Each tree builds its framework, its fixture and variants, its desktop provider
+and `KoineCompatibilityHost` (`Fixtures/CompatibilityHost`). That host is
+headless. Until its standard input ends, it serves the per-user provider root of
+one data directory, and an optional second directory in place of
+`Contents/PlugIns`. It is test material: `scripts/build-app.sh` does not ship it,
+and it adds no API.
+
+`later/` holds later revisions of the fixture from the source of the newer tree.
+Each is compiled against the framework of a named revision. `FIXTURE_ADDITIONAL`
+(`Fixtures/FixtureProvider/build.sh`) is the one that uses the
+additional-capabilities feature. `CONFIGURATION=release task compat` does the
 same in release.
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 `scripts/verify-compat-pairs.py` makes each pair at run time, by installing one
 tree's bundle and approval record under the other tree's host, one host process
@@ -675,12 +690,19 @@ The desktop provider has pairs of its own too. This tree's desktop 1.0.2 require
 
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
-A provider for an older Koine is compiled against that Koine's framework minor,
-not only written without newer declarations: a conformance compiled against a
-newer minor records the defaults of the requirements that minor added, and an
-older host's dynamic loader refuses it. Framework 1.1 adds no protocol
-requirement, so a provider compiled against it that uses nothing new still runs
-on a 1.0 host; the pairs show that, and it is a fact about this minor.
+<!-- tc: on -->
+
+A provider for an older Koine is compiled against the framework minor of that
+Koine. Writing it without newer declarations is not enough.
+
+A conformance
+compiled against a newer minor records the defaults of the requirements that the
+minor added. The dynamic loader of an older host then refuses it. Framework 1.1
+adds no protocol requirement. So a provider compiled against 1.1 that uses
+nothing new still runs on a 1.0 host. The pairs prove that, and it is a fact
+about this minor.
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 ## Desktop provider
 

@@ -476,19 +476,27 @@ identical SDL/digests do not prove which binary was selected. Per-user replaceme
 occupy shipped positions; other per-user providers follow. Keep old-host profiles
 separate from extension-host profiles with additive candidate diagnostics.
 
-The framework feature itself is implemented: framework minor 1 with
-`additional-capabilities-v1`, enforced at whole-mutation preflight, dispatch
-admission and read publication, with the missing-owner cascade, established at
-the public seam over in-test contributions and in independently built binaries
-(`AdditionalCapabilityTests`,
+<!-- tc: on -->
+
+Framework minor 1 implements the framework feature itself, with
+`additional-capabilities-v1`. Koine enforces it at whole-mutation preflight, at
+dispatch admission and at read publication, with the missing-owner cascade. The
+public seam establishes it over in-test contributions, and independently built
+binaries establish it too (`AdditionalCapabilityTests`,
 [binary-compatibility.md](../verification/binary-compatibility.md)). No shipped
-provider declared one until the launch-and-open increment's workspace provider,
-which is its first consumer: `workspaceLaunchApplication` and every field it
-reaches require `workspace:control` with an additional `desktop:control`, composed
-and loaded through the existing native seam (`WorkspaceCompositionTests`,
-`WorkspaceProviderTests`). Its planning included that vertical dependency. This design adds no implementation leaves. The held-interactions design adds that support as framework minor 2 with the
-feature `grant-bound-lifetimes-v1`, as the
+provider declared an additional requirement until the workspace provider of the
+launch-and-open increment, its first consumer. `workspaceLaunchApplication` and
+every field that it reaches require `workspace:control` with an additional
+`desktop:control`. The existing native seam composes and loads them
+(`WorkspaceCompositionTests`, `WorkspaceProviderTests`).
+
+The planning of launch-and-open included that vertical dependency. This design
+adds no implementation leaves. The held-interactions design adds support for
+grant-bound lifetimes as framework minor 2, with the feature
+`grant-bound-lifetimes-v1`, as the
 [machine contract](machine.md#grant-bound-lifetimes) states.
+
+<!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
 Launch-and-open also implements the Machine contract's
 [selection acceptance cases](machine.md#selection-acceptance), including independent

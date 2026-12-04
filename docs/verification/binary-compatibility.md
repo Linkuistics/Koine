@@ -1,12 +1,12 @@
 # Provider framework: binary compatibility pairs
 
-The "Native binary interface" seam of `docs/specs/machine.md`, for what the
-same-build suites cannot show: that a compiled provider and a compiled host,
-built from different framework revisions and never against each other, load and
-work together, and that what must be refused is refused before any of the
-provider's code runs. The same-build cases (bundled duplicate frameworks,
-collisions, architecture, dependency closure, staging) stay in
-`ProviderLoaderTests`.
+This record is the "Native binary interface" seam of `docs/specs/machine.md`. It
+covers what the same-build suites cannot show. A compiled provider and a compiled
+host come from different framework revisions, and neither is built against the
+other. They must load and work together. The host refuses each pair that it must
+refuse before any code of the provider runs. The same-build cases stay in
+`ProviderLoaderTests`: bundled duplicate frameworks, collisions, architecture,
+dependency closure and staging.
 
 ## Procedure
 
@@ -16,29 +16,30 @@ CONFIGURATION=release task compat   # the same in release
 task compat:baseline                # only the released side: the pre-extension host, framework, fixtures and desktop provider
 ```
 
-It needs the signing identity of `scripts/signing-env.sh`, `rsync` and
-`python3`. Nothing launches `Koine.app` or touches
-`~/Library/Application Support/Koine`: each case runs a headless host over a
+The procedure needs the signing identity of `scripts/signing-env.sh`, `rsync` and
+`python3`. Nothing starts `Koine.app` or touches
+`~/Library/Application Support/Koine`. Each case runs a headless host over a
 temporary data directory.
 
 `scripts/build-compat-pairs.sh` builds two independent revisions under
-`.build/compat/<configuration>/`, each in a tree of its own with its own build
-directory, by the same `scripts/build-compat-tree.sh` that runs the tree's own
-scripts as `task test` does:
+`.build/compat/<configuration>/`. Each revision has its own tree and its own
+build directory. The same `scripts/build-compat-tree.sh` builds each tree, and it
+runs the scripts of that tree as `task test` does.
 
 | Tree | Framework | What it builds |
 |---|---|---|
-| `baseline` | 1.0: the **released** revision, tag `v0.1.0` (`KOINE_BASELINE_REVISION` names another), extracted from the repository by `scripts/build-baseline-host.sh`, never this tree with edits | that release's `KoineCompatibilityHost`, staged framework, fixture, loader variants and sealed desktop provider |
-| `newer` | 1.1: this working tree, which serves `additional-capabilities-v1` | the same, from these sources, and the `KoineConformance` tool |
-| `later` | — | later revisions of the fixture, from the newer tree's source, each compiled against the framework its name says (below) |
-| `workspace-1.0.0` | 1.1: the pinned revision of [the retained workspace 1.0.0 bundle](retained-workspace-baseline.md), extracted by `scripts/build-retained-workspace.sh` (`task compat:workspace-baseline`), never this tree with edits | that revision's host, framework, fixtures and sealed desktop and workspace providers, kept apart in `bundled/` |
+| `baseline` | 1.0. It is the **released** revision, tag `v0.1.0`, or the revision that `KOINE_BASELINE_REVISION` names. `scripts/build-baseline-host.sh` extracts it from the repository. It is never this tree with edits. | The `KoineCompatibilityHost` of that release, its staged framework, its fixture, its loader variants and its sealed desktop provider. |
+| `newer` | 1.1. It is this working tree, which serves `additional-capabilities-v1`. | The same items from these sources, and the `KoineConformance` tool. |
+| `later` | — | Later revisions of the fixture from the source of the newer tree. Each is compiled against the framework that its name states, as the next table shows. |
+| `workspace-1.0.0` | 1.1. It is the pinned revision of [the retained workspace 1.0.0 bundle](retained-workspace-baseline.md). `scripts/build-retained-workspace.sh` (`task compat:workspace-baseline`) extracts it. It is never this tree with edits. | The host, the framework and the fixtures of that revision, and its sealed desktop and workspace providers, which it keeps apart in `bundled/`. |
 
-The workspace provider is a pair of its own, built beside these: this tree's 1.0.1 (and the same source stating
-`first-party-selection-v1`, as an earlier host requires of a per-user update) against the retained 1.0.0 in
-its revision's host. They are checked by the same driver, in its workspace cases, and
-recorded in [workspace-compatibility.md](workspace-compatibility.md).
+The workspace provider has pairs of its own, built beside these. This tree's
+1.0.1 pairs with the retained 1.0.0 in the host of that revision. So does the
+same source stating `first-party-selection-v1`, because an earlier host requires
+that feature of a per-user update. The same driver checks them in its workspace
+cases, and [workspace-compatibility.md](workspace-compatibility.md) records them.
 
-The `later` fixtures are one source under compile flags and manifest edits:
+The `later` fixtures come from one source, with compile flags and manifest edits:
 
 | Case | Compiled against | Manifest | Descriptor |
 |---|---|---|---|
@@ -49,25 +50,29 @@ The `later` fixtures are one source under compile flags and manifest edits:
 | `additional-undeclared` | 1.1, as `additional` | minor 1, no feature | no feature |
 | `additional-manifest-omits` | 1.1, as `additional` | minor 1, no feature | the feature |
 
-The `additional` variants also carry one field the plain fixture lacks,
-`fixtureRenameItemChecked`, a control action that additionally requires
-`fixture:read` (`Fixtures/FixtureProvider/additional.graphql`). The released
-tree's build is reusable on its own: any check that needs the pre-extension host
-runs `task compat:baseline` and finds it under
+The `additional` variants also carry one field that the plain fixture lacks:
+`fixtureRenameItemChecked` (`Fixtures/FixtureProvider/additional.graphql`). It is
+a control action that also requires `fixture:read`. The build of the released
+tree is reusable alone. A check that needs the pre-extension host runs
+`task compat:baseline`, and it finds the host under
 `.build/compat/<configuration>/baseline/products`.
 
-`scripts/verify-compat-pairs.py` makes a pair only at run time: it copies one
-tree's bundle and approval record into the per-user provider root of a fresh
-data directory and starts the *other* tree's host over it, one host process per
-case. The desktop case also gives the new host a second directory standing in
-for `Contents/PlugIns`, holding the released tree's desktop bundle and its
-approval record, so `desktop` loads as the bundled provider it is reserved to be.
-It drives the host as a client does, over loopback HTTP with a grant. The
-host's ready line lists the `KoineProviderAPI` images dyld mapped into it; the
-fixture's initializer log shows whether any of the bundle's code ran. It digests
-every host, framework, provider and conformance-tool binary before and after the
-run and fails if one moved, and writes every observation to `results.json` beside
-the trees.
+`scripts/verify-compat-pairs.py` makes a pair only at run time. It copies the
+bundle and the approval record of one tree into the per-user provider root of a
+fresh data directory. Then it starts the host of the *other* tree over that
+directory, with one host process for each case. The desktop case also gives the
+new host a second directory in place of `Contents/PlugIns`. That directory holds
+the desktop bundle of the released tree and its approval record, so `desktop`
+loads as the bundled provider that its reservation names. The driver acts on the
+host as a client does, over loopback HTTP with a grant.
+
+The ready line of the host lists the `KoineProviderAPI` images that dyld mapped
+into it. The initialiser log of the fixture shows whether any code of the bundle
+ran. The driver digests every host, framework, provider and conformance-tool
+binary before and after the run. It fails when one moved, and it writes every
+observation to `results.json` beside the trees.
+
+<!-- tc: off because this is the record of the run of 2026-09-30, a historical observation -->
 
 ## Observed
 
@@ -168,39 +173,46 @@ log, only the host's own framework image mapped, and no schema contribution:
 | Ad-hoc signed | `REJECTED`: it is ad-hoc signed, not by the approved identity |
 | Unsigned | `REJECTED`: it is not signed |
 
+<!-- tc: on -->
+
 ### A plugin is compiled against the oldest minor it declares
 
-The rule, in `docs/specs/machine.md`, is that a plugin built for an older host is
-compiled against the oldest framework minor it declares, not merely written
-without newer declarations: a conformance compiled against a protocol records the
-default implementation and method descriptor of every requirement a newer minor
-added, and an older host's dynamic loader then refuses the binary with "Symbol not
-found". The hazard is real, and this repository saw it: an earlier revision of
-this evidence simulated a minor 1 with an overlay that added a defaulted
-`describeInstance()` requirement to `Provider`, and a provider compiled against
-that overlay was `REJECTED` by the 1.0 host with no initializer run
-(observed 2026-09-21).
+`docs/specs/machine.md` states the rule. A plugin built for an older host is
+compiled against the oldest framework minor that it declares. Writing it without
+newer declarations is not enough. A conformance compiled against a protocol
+records the default implementation and the method descriptor of each requirement
+that a newer minor added. The dynamic loader of an older host then refuses the
+binary with "Symbol not found".
 
-That overlay is gone. The real minor 1 adds **no protocol requirement**: it adds a
-type, an initializer beside the retained one and a feature name. So
-`revision2-built-against-newer`, `revision2`'s source and manifest compiled
-against 1.1, needs nothing 1.1 added and the released 1.0 host runs it, `ACTIVE`,
-as the table above records. That is a fact about this minor, not a retirement of
-the rule: it binds any release that adds a protocol requirement, and the old
-overlay case cannot be reproduced against a framework that does not have one. The
-initializer is the reason a plugin using `additionalRequirements` gets a manifest
-minimum minor of 1: it calls a symbol 1.0 lacks, which the manifest states and the
-loader checks before `dlopen`.
+This repository saw the hazard. An earlier revision of this evidence simulated a
+minor 1 with an overlay. The overlay added a defaulted `describeInstance()`
+requirement to `Provider`. On 2026-09-21, the 1.0 host refused a provider
+compiled against that overlay as `REJECTED`, and no initialiser ran.
+
+That overlay is gone. The real minor 1 adds **no protocol requirement**. It adds
+a type, an initialiser beside the retained one and a feature name.
+`revision2-built-against-newer` is the source and the manifest of `revision2`,
+compiled against 1.1. It needs nothing that 1.1 added, so the released 1.0 host
+runs it as `ACTIVE`, as the table above records.
+
+That is a fact about minor 1, and the rule still stands. The rule binds each
+release that adds a protocol requirement. Against a framework without such a
+requirement, nobody can reproduce the old overlay case. The initialiser is why a
+plugin that uses `additionalRequirements` declares a manifest minimum minor of 1.
+It calls a symbol that 1.0 lacks. The manifest states that need, and the loader
+checks it before `dlopen`.
 
 ## Supported binary baseline
 
 | | Baseline | How established |
 |---|---|---|
-| CPU architecture | arm64, the only one supported | `lipo -archs` on every host, framework and provider binary; every pair ran on arm64. The loader's refusal of a foreign or mismatched architecture is in `ProviderLoaderTests`. |
-| Minimum OS | macOS 26.0 | `LC_BUILD_VERSION minos 26.0` in both revisions' hosts and framework images, from `platforms: [.macOS(.v26)]` in both packages; the fixture providers are built for 13.0, as test material (below). The supported matrix is macOS 26 on arm64: [latency-and-support-matrix.md](latency-and-support-matrix.md). |
-| Swift runtime | The OS's own, at `/usr/lib/swift` | `otool -L`: framework and providers link `libswiftCore` and `libswift_Concurrency` from `/usr/lib/swift` and embed no runtime. Every macOS 26 runtime is newer than the manifests' `minimumSwiftRuntime`, 5.7. |
-| Compiler | Swift 6.4, language mode 6 | The `swift-compiler-version` line of the emitted `.swiftinterface`; both revisions and every provider were built by it. |
-| Framework | major 1, minors 0 (released, 0.1.0) and 1 (this tree); the one host feature `additional-capabilities-v1` since minor 1 | `HostCompatibility` and `koineHostFeatures`; the pairs above. |
+| CPU architecture | arm64, the only one supported | `lipo -archs` on every host, framework and provider binary. Every pair ran on arm64. `ProviderLoaderTests` holds the refusal of a foreign or mismatched architecture by the loader. |
+| Minimum OS | macOS 26.0 | `LC_BUILD_VERSION minos 26.0` in the hosts and the framework images of both revisions, from `platforms: [.macOS(.v26)]` in both packages. The fixture providers are built for 13.0, as test material (below). The supported matrix is macOS 26 on arm64: [latency-and-support-matrix.md](latency-and-support-matrix.md). |
+| Swift runtime | The runtime of the OS, at `/usr/lib/swift` | `otool -L`: the framework and the providers link `libswiftCore` and `libswift_Concurrency` from `/usr/lib/swift`, and they embed no runtime. Every macOS 26 runtime is newer than the `minimumSwiftRuntime` of the manifests, 5.7. |
+| Compiler | Swift 6.4, language mode 6 | The `swift-compiler-version` line of the emitted `.swiftinterface`. Swift 6.4 built both revisions and every provider. |
+| Framework | Major 1, with minor 0 (released, 0.1.0) and minor 1 (this tree). Since minor 1, the one host feature is `additional-capabilities-v1`. | `HostCompatibility`, `koineHostFeatures` and the pairs above. |
+
+<!-- tc: pending because the conversion has not reached this part of the document -->
 
 ## Scope of this evidence
 
@@ -234,13 +246,17 @@ here, not merely untested.
   of scope, not established. The resilient framework
   (`docs/adr/resilient-provider-framework.md`) is the mechanism meant to make it
   work; promising it would need a pair built by two toolchains.
+<!-- tc: on -->
+
 - **Distribution of older framework minors.** Each release ships one framework.
-  0.1.0 shipped 1.0, and this tree's is 1.1; both are built and paired above, but
-  the pairs are between a released and an unreleased tree, on unsigned hosts.
-  Nothing distributes 1.0 to a plugin author alongside 1.1, and no run is made
-  under the signed application across the two minors. The rule in "A plugin is
-  compiled against the oldest minor it declares" stands, and binds any release
-  that adds a protocol requirement.
+  Koine 0.1.0 shipped 1.0, and this tree has 1.1. The pairs above build both and
+  pair them. But each pair joins a released tree and an unreleased tree, on
+  unsigned hosts. Nothing distributes 1.0 to a plugin author beside 1.1. No run
+  under the signed application spans the two minors. The rule in "A plugin is
+  compiled against the oldest minor it declares" stands, and it binds each
+  release that adds a protocol requirement.
+
+<!-- tc: pending because the conversion has not reached this part of the document -->
 
 **Shown elsewhere:**
 
