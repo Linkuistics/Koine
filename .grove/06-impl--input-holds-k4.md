@@ -46,15 +46,22 @@ and G tests.
 - A later call on an ended hold reports `ENDED` with the reason and the
   cleanup. A reference of an earlier run reports `KOINE_STOPPED` with
   `UNCONFIRMED`. An end that Koine cannot post in full reports `UNCONFIRMED`.
+- A call resolves the hold reference before it reads the consent, so a stored
+  end needs no consent. A call at or after the deadline ends the hold with
+  `INACTIVE` before it posts or renews. A call that finds an end reports
+  `ENDED` and posts the cleanup of that end alone.
 - The core serves the `input:control` text of Koine 0.9.0 and advertises
   `input-disclosures-v1`. The input bundle is release 1.1.0 with schema 1.1.0,
   and it requires that feature. The sealed catalogue names it, and
   `task check:provider-catalogue` passes.
 - L tests in `InputProviderLogicTests` cover the events and their routes, the
   hold reference and the refusals. They cover the four ends of this leaf from
-  plain inputs, with a test clock. G tests cover the authority, the descriptions,
-  the served disclosure and the refusal by a host without
-  `input-disclosures-v1`.
+  plain inputs, with a test clock. They also cover the cases of "L, the order
+  of the steps" in the spec, except the notice, which `hold-lifecycle-k5`
+  adds. G tests cover the authority, the descriptions, the served disclosure
+  and the refusal by a host without `input-disclosures-v1`. A G safety test
+  calls a hold reference of an earlier run, which reports `KOINE_STOPPED`
+  without consent too.
 - `swift test` passes.
 - These documents describe the served state: the spec
   `docs/specs/app-input.md`, the input schema, the composed schema
@@ -63,7 +70,8 @@ and G tests.
   rows "Held-modifier start, step, renew, confirm and cancel", "Dia" and
   "Grant disclosure" of `docs/specs/workflow-providers.md`, `README.md` and
   `docs/client-guide.md`. The client guide states the two routes, Renew, the
-  ends and the recovery.
+  ends and the recovery. It also states that a client sends each chord of a
+  walk with Step, because a chord or a Space switch can release a hold.
 
 ## Notes
 
@@ -71,3 +79,6 @@ and G tests.
   before it posts. No test holds a modifier in a real app on the host.
 - `hold-lifecycle-k5` adds the framework minor 2 and the revocation end. This
   leaf records no grant scope yet.
+- `held-interactions-k9` changed the order of a call on an open hold and the
+  meaning of `ENDED`, after the design review. Its running log gives the
+  reasons.

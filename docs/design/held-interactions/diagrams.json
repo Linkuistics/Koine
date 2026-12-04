@@ -20,7 +20,7 @@
   ],
   "discussion": {
     "title": "Two routes for a hold, proved in Zed and Dia",
-    "status": "Agreed with Antony on 2026-12-05. A review-design leaf will challenge the design.",
+    "status": "Agreed with Antony on 2026-12-05. A design review found six issues the same day. The spec repairs five of them and states the sixth, about other input operations during a hold, as a limit.",
     "summary": "Antony chose two routes, named by the client at Start. The process route keeps every event inside the target. The session route posts only the press and the release of each held modifier at the HID event tap, and every chord still goes to the target alone. A walk in Dia proved the session route on 2026-12-05. Dia commits its highlighted tab itself when it loses the front, so the spec states that as a limit.",
     "diagramIds": [
       "routes",

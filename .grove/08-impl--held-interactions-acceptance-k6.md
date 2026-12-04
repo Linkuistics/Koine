@@ -15,8 +15,11 @@ VM run and the scheduled test on Antony's Mac.
   its tag.
 - The root brief holds the agreed V and H cases under its test seams. The
   section "Test seams" of `docs/specs/app-input.md` states them for the two
-  routes. The VM run uses Zed on the process route. The host test uses Dia on
-  the session route.
+  routes. The VM run uses Zed on the process route for the walk and every end.
+  With Zed in front, it repeats four ends on the session route. The host test
+  uses Dia on the session route.
+- `Fixtures/HoldWitness` of the probe reads the session keyboard state and the
+  HID system state.
 - `docs/verification/hold-probe.md` shows how Zed and Dia behave, with the
   session-route walks of `held-interactions-k3`.
 
@@ -28,6 +31,11 @@ VM run and the scheduled test on Antony's Mac.
   passes. It covers each end that Koine chooses and the key witness at a
   change of the front app. It reads the disclosure in the three grant views
   and after a restart.
+- On the session route, the run covers a change of the front app, the
+  inactivity bound, a revocation and an orderly stop. After each end on either
+  route, the hold witness reads the session keyboard state clear. At a change
+  of the front app on the session route, the key witness records the release
+  of Control and no other key.
 - Antony approved the procedure and the actions of the host test, and he set
   its time. The test ran at that time, and it passed.
 - A verification record holds the procedure, the evidence and what the runs

@@ -150,8 +150,10 @@ one scope. Their positions encode their dependencies.
   - *V*: one TestAnyware VM run with independent witnesses, on the signed
     candidate. In Zed, Start opens the tab switcher, Step moves the highlight,
     Confirm switches the tab, and Cancel leaves the tab unchanged. Each of the
-    four ends leaves the tab unchanged and the session keyboard state clear. At
-    the change of the front app, the key witness records no key. The run also
+    four ends leaves the tab unchanged and the session keyboard state clear, on
+    both routes. At the change of the front app, the key witness records no key
+    on the process route. On the session route, it records only the release of
+    the held modifiers. The run also
     reads the disclosure in the three grant views and after a restart. It
     records how Zed behaves in the background.
   - *H*: the scheduled tests on Antony's Mac. During the probe, the approved

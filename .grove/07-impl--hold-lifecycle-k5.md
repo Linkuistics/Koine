@@ -24,7 +24,9 @@ N tests.
 ## Done when
 
 - `ResolutionRequest.grantScope` carries a random scope for each grant in each
-  run, and an empty scope for a principal without a grant.
+  run, and an empty scope for a principal without a grant. The authority
+  boundary draws the scope in the critical section of the admission check. A
+  revocation reads it in the critical section of its commit.
 - After a revocation commits, the host calls `Provider.grantEnded(_:)` once on
   each started provider with the scope. Its default does nothing.
 - The host advertises framework minor 2 and `grant-bound-lifetimes-v1`. The
@@ -33,9 +35,14 @@ N tests.
 - The input provider records the scope of each hold. On the notice, it ends
   the open hold of that scope with `GRANT_REVOKED`. A Start of an ended scope
   sends nothing and reports `ENDED`.
-- L tests cover the revocation end and the ended scopes. G tests with the
-  fixture provider show that a revocation and an orderly stop reach a
-  provider. They also show that a grant scope is no grant identifier. N tests
+- L tests cover the revocation end and the ended scopes. They cover both
+  orders of a notice and a Start. A notice first makes the Start report
+  `ENDED` and send nothing. A Start first opens the hold, and the notice then
+  ends it as a cancel. G tests with the fixture provider show that a
+  revocation and an orderly stop reach a provider. They also show that a grant
+  scope is no grant identifier. One G test revokes the grant at the
+  `.admitted` point of a request, with the bench of `RevocationOrderingTests`.
+  The provider then receives the notice with the scope of that request. N tests
   run on independently built binaries. An old host refuses a provider that
   needs minor 2, and a new host runs a provider of minor 1 unchanged.
 - `swift test` passes.
@@ -53,3 +60,7 @@ N tests.
   admitted. It admits no new client action under the revoked grant.
 - The desktop, workspace and menus bundles stay unchanged. They must keep
   loading on the new host.
+- `held-interactions-k9` placed the draw of the scope inside the boundary,
+  after the design review. A Start in flight at a revocation can still open
+  its hold before the notice, as the baseline allows. Its running log gives the
+  reasons.

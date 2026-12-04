@@ -395,8 +395,9 @@ The provider acts in this order:
 4. When the target is Koine, the outcome is `PROTECTED_TARGET`.
 5. When macOS does not report the process as an app, it raises `unavailable`.
 6. When a hold is open, the outcome is `HOLD_OPEN`.
-7. When the grant of the request has ended, Koine records the new hold as
-   ended with `GRANT_REVOKED`. The outcome is `ENDED`, and Koine sends nothing.
+7. When the provider has the notice for the grant of the request, Koine
+   records the new hold as ended with `GRANT_REVOKED`. The outcome is
+   `ENDED`, and Koine sends nothing.
 8. On the session route, when the target is not the front app, the outcome is
    `TARGET_NOT_FRONT`.
 9. It creates every event of the press and the opening chord. When macOS does
@@ -413,24 +414,33 @@ the receipt holds no hold reference.
 
 Step, Renew, Confirm and Cancel act in this order:
 
-1. Without Accessibility consent or without posting access, the call reports
+1. It resolves the hold reference. An ended hold gives `ENDED` with its end,
+   and Koine sends nothing. This step needs no consent, so a client can learn
+   a stored end while macOS withholds the consent.
+2. Without Accessibility consent or without posting access, the call reports
    `os-permission`. Koine sends nothing, and the hold stays as it was.
-2. It resolves the hold reference. An ended hold gives `ENDED` with its end,
-   and Koine sends nothing.
 3. It resolves the target again by its process identifier and its start instant. When
    the process has ended, Koine ends the hold with `TARGET_ENDED`, and the
    outcome is `ENDED`.
-4. It reads the front app. When the target is in front, Koine records that the
+4. It compares the time of the call with the deadline of the
+   [inactivity bound](#the-inactivity-bound). At or after the deadline, Koine
+   ends the hold with `INACTIVE`, and the outcome is `ENDED`.
+5. It reads the front app. When the target is in front, Koine records that the
    target has been in front. When another app is in front after that, Koine
    ends the hold with `FRONT_APP_CHANGED`, and the outcome is `ENDED`.
-5. It creates every event of the call. When macOS does not create one, it
+6. It creates every event of the call. When macOS does not create one, it
    reports `failed`, sends nothing and keeps the hold open.
-6. It posts the events in order, with no test between them. The outcome is
+7. It posts the events in order, with no test between them. The outcome is
    `STEPPED`, `RENEWED`, `CONFIRMED` or `CANCELLED`.
 
 A step and a renewal renew the inactivity bound. A call that reports
 `os-permission` or `failed` does not renew it. Confirm and Cancel end the hold
 with the reasons `CONFIRMED` and `CANCELLED`, and their receipts hold the end.
+
+When a call ends the hold at step 3, 4 or 5, Koine sends the cleanup of that
+end, as [the next section](#how-koine-ends-a-hold) states. It sends no event
+of the call. So `ENDED` says that the call sent none of its own events. It
+does not say that Koine sent nothing.
 
 Each call runs in one turn of the main thread, and so does each end that Koine
 chooses. So an end never interleaves with the events of a call.
@@ -444,7 +454,7 @@ still act on its own loss of the front, as Dia does.
 | End | How Koine learns of it | What Koine sends |
 | --- | --- | --- |
 | `FRONT_APP_CHANGED` | `NSWorkspace.didActivateApplicationNotification` names another app, after the target has been in front. A call reads the front app too. | The cancel chord, then the release |
-| `INACTIVE` | A timer on the main thread passes 10 seconds after the last Start, Step or Renew. | The cancel chord, then the release |
+| `INACTIVE` | A timer on the main thread passes 10 seconds after the last Start, Step or Renew. A call compares its time with the deadline too. | The cancel chord, then the release |
 | `GRANT_REVOKED` | The host calls `grantEnded(_:)` with the scope of the grant that started the hold. | The cancel chord, then the release |
 | `KOINE_STOPPED` | The host calls `Provider.stop()` when Koine quits in order. | The cancel chord, then the release |
 | `TARGET_ENDED` | `NSWorkspace.didTerminateApplicationNotification` names the target. A call resolves the target again too. | On the session route, the release. Otherwise nothing. |
@@ -484,6 +494,14 @@ The bound is short because a session hold keeps a modifier down for the whole
 session. In the probe, the steps of a walk were 3 and 5 seconds apart. The
 descriptions of Start, Step and Renew state the bound.
 
+Koine measures the bound on a clock that never runs backwards and that counts
+the time while the Mac sleeps, as Swift's `ContinuousClock` does. The timer is
+the usual signal of the end. But the main thread can run a call after the
+deadline and before the timer. So each call compares its own time with the
+deadline before it posts or renews, at step 4 of
+[a call on an open hold](#a-call-on-an-open-hold). A call at or after the
+deadline ends the hold as a cancel. It renews nothing, and it commits nothing.
+
 ### The grant binding
 
 The input provider sees three of the four ends of the lifecycle itself. It
@@ -492,11 +510,11 @@ host tells a provider nothing about one. So the provider framework adds two
 members in minor 2, under the host feature `grant-bound-lifetimes-v1`:
 
 - `ResolutionRequest.grantScope` is an opaque string for the grant that
-  admitted the request. The host draws one random scope for each grant when the
-  grant first makes a request in a run. It is not the identifier of the grant,
-  and it confers no authority. A request of a principal without a grant has an
-  empty scope. Every control field of a provider needs a grant, so every hold
-  has a scope.
+  admitted the request. The host draws one random scope for each grant at the
+  first admission of that grant in a run. It is not the identifier of the
+  grant, and it confers no authority. A request of a principal without a grant
+  has an empty scope. Every control field of a provider needs a grant, so
+  every hold has a scope.
 - `Provider.grantEnded(_ grantScope: String) async` tells a provider that the
   grant of that scope ended. After the store commits a revocation, the host
   calls it once on each started provider. The framework gives it a default
@@ -504,8 +522,27 @@ members in minor 2, under the host feature `grant-bound-lifetimes-v1`:
 
 The input provider records the scope with each hold. On the notice, it ends the
 open hold of that scope with `GRANT_REVOKED`. It keeps the ended scopes for its
-run, so a Start of that grant that was already running sends nothing. The host
-refuses each later request of a revoked grant before dispatch, as it does now.
+run. The host refuses each later request of a revoked grant before dispatch,
+as it does now.
+
+The host draws the scope inside the authority boundary, in the same critical
+section as the admission check. A revocation reads it in the critical section
+of its commit. So the notice of a revocation carries the scope of every
+request that the boundary admitted before that commit, as the
+[machine contract](machine.md#grant-bound-lifetimes) states.
+
+A Start that dispatch admitted before the revocation can still be in flight.
+The [revocation contract](machine.md#mutation-preflight-and-revocation) lets
+it finish. The notice and that Start each run in one turn of the main thread,
+in either order:
+
+- When the notice comes first, the Start finds its scope among the ended
+  scopes, at step 7 of [starting a hold](#starting-a-hold). It reports
+  `ENDED` with `GRANT_REVOKED`, and Koine sends nothing.
+- When the Start comes first, it opens the hold and posts the press and the
+  opening chord. The notice then ends that hold as a cancel.
+
+So no hold of a revoked grant outlives the notice.
 
 The lifecycle logic itself lives in the input provider, as one source module.
 The menus provider can compile that module under its own module name for
@@ -576,6 +613,17 @@ After a restart, a call with an older hold reference reports `ENDED` with
   Control, as the probe found.
 - **One open hold.** A second Start reports `HOLD_OPEN` until the first hold
   ends.
+- **Other input operations act during a hold.** Koine does not end a hold for
+  a chord or a Space switch. A chord to the target releases its own modifiers,
+  and its key events carry only its own flags. So an app that follows its own
+  events, such as Zed, can act as on the release of the hold. A Space switch
+  posts Control at the HID event tap, so it can clear a session hold of
+  Control. The hold stays open until one of its ends. A client sends each
+  chord of a walk with Step.
+- **A Start in flight at a revocation.** A Start that dispatch admitted before
+  the revocation can open its hold before the notice arrives. The notice then
+  ends the hold as a cancel. The press and the opening chord have already
+  reached the target.
 - **A reused process identifier.** The limit of a chord applies to each post of
   a hold.
 - **The receipt says only what Koine sent.** It does not say what the app did.
@@ -712,7 +760,8 @@ A chord, a hold and a Space switch post events under the Accessibility
 consent of Koine, as the media keys do. The probe established that `CGEventPostToPid`
 needs posting access, as the post at the HID event tap does. So every
 operation that posts checks `AXIsProcessTrusted` and
-`CGPreflightPostEventAccess` before any other step.
+`CGPreflightPostEventAccess` before any step that can post. A call on a hold
+resolves its hold reference first, because a stored end needs no consent.
 
 Neither check asks for consent, and no operation calls
 `CGRequestPostEventAccess`. So no new permission dialog appears. The error
@@ -724,13 +773,14 @@ The target capture needs no consent.
 | A capture without `input:read`, a chord or a hold operation without `input:control`, or a Space switch without both control capabilities | `permission`, `capability`. Koine refuses before any effect. |
 | An unknown key or modifier | GraphQL validation, or input coercion for a variable. No execution. |
 | A number outside 1 to 9 at a Space switch | An invalid argument at the field's path, with no `kind`. Koine attempts nothing. |
-| No Accessibility consent or no posting access | `permission`, `os-permission`, `accessibility`. Koine sent nothing. |
+| No Accessibility consent or no posting access, at a chord, a Space switch, a Start or a call on an open hold | `permission`, `os-permission`, `accessibility`. Koine sent nothing. |
 | A malformed, wrong-kind or stale input reference, or a process that is not an app, at a chord | `unavailable`. Koine sent nothing. |
 | A target that is Koine | The outcome `PROTECTED_TARGET`, with no error. Koine sent nothing. |
 | An empty list of held modifiers at Start | An invalid argument at the field's path, with no `kind`. Koine attempts nothing. |
 | A malformed or wrong-kind hold reference, or a serial that Koine no longer keeps | `unavailable`. Koine sent nothing. |
 | A hold is open at Start, or a session hold on a target that is not in front | The outcome `HOLD_OPEN` or `TARGET_NOT_FRONT`, with no error. Koine sent nothing. |
-| A call on a hold that ended, a hold reference of an earlier run, or a Start of a grant that ended | The outcome `ENDED` with the end, with no error. Koine sent nothing. |
+| A call on a hold that had ended, a hold reference of an earlier run, or a Start after the notice of its grant | The outcome `ENDED` with the end, with no error. Koine sent nothing. |
+| A call that ends the hold, because the target ended, the inactivity bound passed or the front app changed | The outcome `ENDED` with the end, with no error. Koine sent the cleanup of that end, and no event of the call. |
 | An end that Koine could not post in full | The reason of the end, with the cleanup `UNCONFIRMED`. |
 | The shortcut is off or absent, or it uses another key | The outcome `SHORTCUT_OFF` or `SHORTCUT_REMAPPED`, with no error. Koine posted nothing. |
 | The Mission Control desktop does not exist | The outcome `NO_SUCH_DESKTOP`, with no error. Koine posted nothing. |
@@ -833,15 +883,25 @@ Held interactions use the same seams, as Antony agreed in `plan-k1`:
   and its reason, and a failed post gives `UNCONFIRMED`. They also cover the
   hold reference, the run of a reference, the limit of 256 ends and the
   refusals of Start.
+- **L, the order of the steps.** A stored end and a reference of an earlier
+  run each report `ENDED` without consent. A call at the deadline, and a late
+  call before the timer event, end the hold with `INACTIVE`. A call that finds
+  an end reports `ENDED` with the posts of that end alone. A notice before a
+  Start, and a notice after it, each leave no open hold.
 - **G.** `KoineServerTests` load the real input bundle and query it over
   loopback. Read-only and desktop-only grants cannot start or drive a hold. A
   denied or revoked grant refuses. The tests cover the descriptions, the served
   disclosure and the refusal by a host without `input-disclosures-v1` or
   `grant-bound-lifetimes-v1`. Tests with the fixture provider show that a
-  revocation and an orderly stop reach a provider.
+  revocation and an orderly stop reach a provider. One of them revokes the
+  grant after the admission of a request and before its resolution, at the
+  ordering point of `RevocationOrderingTests`. The provider then receives the
+  notice with the scope of that request.
 - **G safety.** A G test calls a hold operation only where Koine refuses before
-  it posts. A stale target and the Koine process are two such cases. No G test
-  holds a modifier in a real app.
+  it posts. A stale target, the Koine process and a hold reference of an
+  earlier run are three such cases. The last reports `ENDED` with
+  `KOINE_STOPPED` on a host without consent too. No G test holds a modifier in
+  a real app.
 - **N.** The compatibility tasks run the signed input bundle against the new
   host and the released 0.8.0 host. The new host loads it, and the 0.8.0 host
   refuses it before load. The binary compatibility tests of the framework add
@@ -850,9 +910,13 @@ Held interactions use the same seams, as Antony agreed in `plan-k1`:
 - **V.** One TestAnyware VM run with independent witnesses, on the signed
   candidate. In Zed, on the process route, Start opens the tab switcher, Step
   moves the highlight, Confirm switches the tab, and Cancel leaves the tab
-  unchanged. Each end that Koine chooses leaves the tab unchanged and the
-  session keyboard state clear. At the change of the front app, the key witness
-  records no key. The run reads the disclosure in the three grant views and
+  unchanged. Each end that Koine chooses leaves the tab unchanged. With Zed in
+  front, the run repeats four ends on the session route. They are a change of
+  the front app, the inactivity bound, a revocation and an orderly stop. After each end
+  on either route, the hold witness of the probe reads the session keyboard
+  state clear. At a change of the front app, the key witness records no key on
+  the process route. On the session route, it records the release of Control
+  and no other key. The run reads the disclosure in the three grant views and
   after a restart. It records how Zed behaves in the background.
 - **H.** The scheduled tests on Antony's Mac. At acceptance, the signed
   candidate does one walk with Confirm and one with Cancel in Dia, on the

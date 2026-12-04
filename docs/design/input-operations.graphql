@@ -57,7 +57,8 @@ mutation OpenZedTabSwitcher($target: Reference!) {
 }
 
 # A step of the walk: input:control. Tab moves to the next recent tab, and Shift-Tab to the previous one.
-# Shift is the modifier that the chord adds. Control stays down. ENDED means that the hold had ended, and end says why.
+# Shift is the modifier that the chord adds. Control stays down. ENDED means that the hold has ended, and end says why.
+# If this call found the end, such as a change of the front app, Koine sent the cleanup of that end and not the chord.
 mutation NextRecentTab($hold: Reference!) {
   inputStepHold(hold: $hold, chord: { key: TAB, modifiers: [] }) { outcome end { reason cleanup } }
 }

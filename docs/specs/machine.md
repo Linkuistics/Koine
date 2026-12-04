@@ -537,20 +537,31 @@ Minor 2 adds two members to the framework:
 
 - `ResolutionRequest.grantScope` is an opaque string for the grant that
   admitted the request. The host draws a random scope for each grant at the
-  first request of that grant in a run. The scope is not the identifier of the
-  grant, and it confers no authority. A request of a principal without a grant
-  has an empty scope.
+  first admission of that grant in a run. The scope is not the identifier of
+  the grant, and it confers no authority. A request of a principal without a
+  grant has an empty scope.
 - `Provider.grantEnded(_ grantScope: String) async` tells a provider that the
   grant of that scope ended. The framework gives it a default implementation
   that does nothing.
 
+The authority boundary draws the scope in the critical section of the
+admission check. A revocation reads the scope in the critical section of its
+commit. So each request that the boundary admitted before the commit has the
+scope that the notice carries. A draw outside the boundary could follow the
+read of a revocation, and then no notice would name the scope.
+
 After the authority boundary commits a revocation, the host calls
 `grantEnded(_:)` once on each started provider, with the scope of that grant.
-The call follows the commit, so no action of that grant can start after it. An
-action that dispatch admitted before the commit can still be in flight. A
-provider that owns interactions keeps the ended scopes for its run, so that
-such an action opens no new interaction. The host makes no call for a grant
-that never made a request in the run, because no provider holds its scope.
+The call follows the commit, so no action of that grant can start after it. The
+host makes no call for a grant that had no admission in the run, because no
+provider holds its scope.
+
+An action that dispatch admitted before the commit can still be in flight, and
+[mutation preflight and revocation](#mutation-preflight-and-revocation) lets
+it finish. The notice can reach the provider before that action or after it.
+A provider that owns interactions keeps the ended scopes for its run. So an
+action that comes after the notice opens no interaction. The notice ends an
+interaction that such an action opened before it.
 
 The feature is `grant-bound-lifetimes-v1`, and the loader maps it to minimum
 minor 2. A provider that relies on the notice declares it in its manifest and
