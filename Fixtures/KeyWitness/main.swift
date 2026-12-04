@@ -10,7 +10,10 @@ import AppKit
 // it as one JSON line in the log file. Each line holds the key code, the
 // modifier flags, whether the app was active, and the process and source user
 // data that the event carries. So a caller can see which keys reached the
-// front app, in what order, and from which sender.
+// front app, in what order, and from which sender. Each line also holds
+// `classFlags`, the class property NSEvent.modifierFlags at that moment, for
+// docs/verification/hold-probe.md. That property is what an app reads when it
+// asks which modifiers are down outside an event.
 //
 // The witness swallows each key, so a chord that reaches it does nothing
 // else. It shares no code with the keystroke probe.
@@ -29,6 +32,7 @@ func record(_ event: NSEvent) {
     var entry: [String: Any] = [
         "kind": kind, "keycode": Int(event.keyCode),
         "flags": Int(event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue),
+        "classFlags": Int(NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue),
         "active": NSApp.isActive, "time": Date().timeIntervalSince1970,
     ]
     if let cgEvent = event.cgEvent {

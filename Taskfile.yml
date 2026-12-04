@@ -200,6 +200,25 @@ tasks:
       - shfmt -d -i 4 scripts/vm-check-keystroke-route.sh
       - scripts/vm-check-keystroke-route.sh
 
+  fixture:hold-route-vm:
+    desc: Probe the per-process route for a hold in ONE clone of the prepared launcher image (task launchers:prepare) with the signed keystroke probe, hold witness and key witness - walks of Zed's tab switcher with Control held by CGEventPostToPid - open, stay open, Tab and Shift-Tab, then the release; a control walk with the hold at the HID event tap; Escape and the release; a real Shift-F19 press and pointer moves during the hold; the hold with Zed in the background; a change of the front app during the hold; what NSEvent.modifierFlags reports in the key witness at a route A Tab, three times; walk 1 ten times, counting the commits; and a pointer move or an activation between the Control-down and the Tab, three times each. Each route A post must leave the session keyboard state and the HID system state without Control (docs/verification/hold-probe.md; never posts on the host). Exit 3 means Zed did not open its switcher on the route A hold, and exit 4 that the HID control walk did not commit a tab
+    cmds:
+      - bash -n scripts/vm-check-hold-route.sh scripts/vm-hold-route-guest.sh
+      - shellcheck -x scripts/vm-check-hold-route.sh scripts/vm-hold-route-guest.sh
+      - shfmt -d -i 4 scripts/vm-check-hold-route.sh scripts/vm-hold-route-guest.sh
+      - scripts/vm-check-hold-route.sh
+
+  fixture:hold-probe-host:
+    desc: The host part of the hold probe, on Antony's Mac ONLY at the time he set and with the walks he approved (docs/verification/hold-probe.md) - one walk per call (CLI_ARGS - consent, commit, commit-hid, cancel, real-input, front-change, release) of Dia's recent-tab switcher, with Control held by CGEventPostToPid from the terminal's consent; the hold witness checks that each post leaves the session keyboard state without Control and reads whether Dia's front tab changed, never a title. Builds the probe, the hold witness and the key witness first. Refuses unless KOINE_HOST_PROBE=approved
+    cmds:
+      - bash -n scripts/host-hold-probe.sh
+      - shellcheck -x scripts/host-hold-probe.sh
+      - shfmt -d -i 4 scripts/host-hold-probe.sh
+      - Fixtures/KeystrokeProbe/build.sh .build/hold-probe >/dev/null
+      - Fixtures/HoldWitness/build.sh .build/hold-probe >/dev/null
+      - Fixtures/KeyWitness/build.sh .build/hold-probe >/dev/null
+      - scripts/host-hold-probe.sh {{.CLI_ARGS}}
+
   fixture:app-menus-vm:
     desc: Probe the app menu bar through public Accessibility in a clone of the prepared launcher image (task launchers:prepare) with the signed app menu probe and menu witness - reads of Safari, Finder, TextEdit, Zed, Zotero and Obsidian in the background and in front with no menu opened and no front change; submenus with no items; the Apple menu; the item attributes; read times; presses in Safari, Finder and TextEdit with another app in front; a held Open Recent entry that TextEdit replaces; two Safari windows of one title under CFEqual; and About This Mac (docs/verification/app-menus-vm.md; never on the host, never a system action). Exit 3 means a top-level menu listed no items, 5 a press that did not act in the background (stop and ask Antony for both), 4 a permission dialog, and 6 a read that was not passive
     cmds:

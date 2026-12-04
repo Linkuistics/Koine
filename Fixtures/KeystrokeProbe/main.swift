@@ -10,6 +10,10 @@ import Darwin
 //        KeystrokeProbe hid <chord> [--out <file>]
 //        KeystrokeProbe shortcuts [--out <file>]
 //        KeystrokeProbe spaces [--out <file>]
+//        KeystrokeProbe hold-down <pid|hid> <modifiers> [--out <file>]
+//        KeystrokeProbe hold-step <pid|hid> <held modifiers> <chord> [--out <file>]
+//        KeystrokeProbe hold-up <pid|hid> <held modifiers> [--out <file>]
+//        KeystrokeProbe keystate [--out <file>]
 //
 // chord: modifiers and one key, joined by "+", such as cmd+shift+t or ctrl+2.
 //        The modifiers are ctrl, shift, alt and cmd. The keys are Modaliser's.
@@ -20,6 +24,18 @@ import Darwin
 // posts them. Only the post differs. The CGEvent.h header of the macOS SDK
 // documents both calls. Each event carries `probeTag` in its source user data,
 // so a witness can tell the probe's events from others.
+//
+// The three `hold-` commands post one part of a hold each, for
+// docs/verification/hold-probe.md. They post with CGEventPostToPid, as `send`
+// does. The caller names the held modifiers, joined by "+", such as ctrl or
+// ctrl+shift, so a hold can span several runs of the probe. `hold-down` posts a
+// lone key-down event for each modifier, as Modaliser's `sendKeyDown` does.
+// `hold-step` posts one chord with the held flags on each event, as Modaliser's
+// `sendKeystroke` does during a hold: it brackets only the chord's modifiers
+// that are not held. `hold-up` posts a lone key-up event for each held
+// modifier, in reverse order, as Modaliser's `sendKeyUp` does. `keystate` reads
+// the modifier flags of the session keyboard state and of the HID system state,
+// and posts nothing.
 //
 // `shortcuts` reads the "Switch to Desktop N" entries, IDs 118 to 126, of the
 // preferences domain com.apple.symbolichotkeys with CFPreferences. `spaces`
@@ -97,6 +113,67 @@ func chordEvents(_ chord: String) -> [KeyEvent]? {
         events.append(KeyEvent(code: modifier.code, down: false, flags: flags))
     }
     return events
+}
+
+/// The modifiers that a "+"-joined list names, in Modaliser's order, or nil
+/// when the list names something else.
+func heldModifiers(_ list: String) -> [(name: String, flag: CGEventFlags, code: CGKeyCode)]? {
+    let names = Set(list.lowercased().split(separator: "+").map(String.init))
+    guard !names.isEmpty, names.isSubset(of: modifiers.map(\.name)) else { return nil }
+    return modifiers.filter { names.contains($0.name) }
+}
+
+/// The lone modifier key-down events that start a hold, as Modaliser's
+/// `sendKeyDown` posts them: each event carries the flags held so far.
+func holdDownEvents(_ held: [(name: String, flag: CGEventFlags, code: CGKeyCode)]) -> [KeyEvent] {
+    var flags = CGEventFlags()
+    return held.map { modifier in
+        flags.insert(modifier.flag)
+        return KeyEvent(code: modifier.code, down: true, flags: flags)
+    }
+}
+
+/// One chord during a hold, as Modaliser's `sendKeystroke` posts it with held
+/// modifiers. The chord's own modifiers that are not held go down before the
+/// key and up after it. Every event carries the held flags.
+func holdStepEvents(_ held: [(name: String, flag: CGEventFlags, code: CGKeyCode)], _ chord: String) -> [KeyEvent]? {
+    let parts = chord.lowercased().split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+    guard let keyName = parts.last, let key = keyCodes[keyName] else { return nil }
+    let names = Set(parts.dropLast())
+    guard names.isSubset(of: modifiers.map(\.name)) else { return nil }
+    let base = held.reduce(CGEventFlags()) { $0.union($1.flag) }
+    let chordFlags = modifiers.filter { names.contains($0.name) }.reduce(CGEventFlags()) { $0.union($1.flag) }
+    let bracketed = modifiers.filter { names.contains($0.name) && !base.contains($0.flag) }
+    var events: [KeyEvent] = []
+    var flags = base
+    for modifier in bracketed {
+        flags.insert(modifier.flag)
+        events.append(KeyEvent(code: modifier.code, down: true, flags: flags))
+    }
+    events.append(KeyEvent(code: key, down: true, flags: chordFlags.union(base)))
+    events.append(KeyEvent(code: key, down: false, flags: chordFlags.union(base)))
+    for modifier in bracketed.reversed() {
+        flags.remove(modifier.flag)
+        events.append(KeyEvent(code: modifier.code, down: false, flags: flags))
+    }
+    return events
+}
+
+/// The lone modifier key-up events that end a hold, in reverse order, as
+/// Modaliser's `sendKeyUp` posts them: each event carries the flags still held.
+func holdUpEvents(_ held: [(name: String, flag: CGEventFlags, code: CGKeyCode)]) -> [KeyEvent] {
+    var flags = held.reduce(CGEventFlags()) { $0.union($1.flag) }
+    return held.reversed().map { modifier in
+        flags.remove(modifier.flag)
+        return KeyEvent(code: modifier.code, down: false, flags: flags)
+    }
+}
+
+/// The modifier flags of a keyboard state, and whether it holds the Control key.
+func keyState(_ state: CGEventSourceStateID) -> [String: Any] {
+    let flags = CGEventSource.flagsState(state).intersection([.maskControl, .maskShift, .maskAlternate, .maskCommand])
+    return ["flags": Int(flags.rawValue), "control": flags.contains(.maskControl),
+            "controlKeyDown": CGEventSource.keyState(state, key: 59)]
 }
 
 /// Builds one event as Modaliser does, then hands it to the given post.
@@ -228,10 +305,15 @@ if let index = arguments.firstIndex(of: "--out"), index + 1 < arguments.count {
 
 func usage() -> Never {
     FileHandle.standardError.write(
-        Data("usage: KeystrokeProbe send <pid> <chord> | hid <chord> | shortcuts | spaces [--out <file>]\n".utf8))
+        Data(("usage: KeystrokeProbe send <pid> <chord> | hid <chord> | shortcuts | spaces"
+            + " | hold-down <pid|hid> <modifiers> | hold-step <pid|hid> <held> <chord> | hold-up <pid|hid> <held>"
+            + " | keystate [--out <file>]\n").utf8))
     exit(2)
 }
 
+/// When the command began, before any post, so a witness can show that its
+/// watch began earlier.
+let started = Date().timeIntervalSince1970
 var answer: [String: Any]
 switch arguments.first {
 case "send" where arguments.count == 3:
@@ -247,6 +329,30 @@ case "hid" where arguments.count == 2:
     let posted = post(events) { $0.post(tap: .cghidEventTap) }
     answer = ["command": "hid", "route": "CGEventPost(kCGHIDEventTap)", "chord": arguments[1],
               "events": events.map(\.described), "frontBefore": frontBefore, "posted": posted]
+case "hold-down" where arguments.count == 3, "hold-up" where arguments.count == 3,
+    "hold-step" where arguments.count == 4:
+    let hid = arguments[1] == "hid"
+    guard let pid = hid ? 0 : pid_t(arguments[1]), let held = heldModifiers(arguments[2]) else { usage() }
+    let events: [KeyEvent]
+    switch arguments[0] {
+    case "hold-down": events = holdDownEvents(held)
+    case "hold-up": events = holdUpEvents(held)
+    default:
+        guard let step = holdStepEvents(held, arguments[3]) else { usage() }
+        events = step
+    }
+    let frontBefore = front()
+    let sessionBefore = keyState(.combinedSessionState)
+    let posted = post(events) { hid ? $0.post(tap: .cghidEventTap) : $0.postToPid(pid) }
+    answer = ["command": arguments[0], "route": hid ? "CGEventPost(kCGHIDEventTap)" : "CGEventPostToPid",
+              "pid": Int(pid), "target": hid ? NSNull() : name(of: pid),
+              "held": arguments[2], "events": events.map(\.described), "frontBefore": frontBefore,
+              "posted": posted, "sessionBefore": sessionBefore, "sessionAfter": keyState(.combinedSessionState),
+              "hidAfter": keyState(.hidSystemState)]
+    if arguments[0] == "hold-step" { answer["chord"] = arguments[3] }
+case "keystate" where arguments.count == 1:
+    answer = ["command": "keystate", "session": keyState(.combinedSessionState),
+              "hid": keyState(.hidSystemState), "front": front()]
 case "shortcuts" where arguments.count == 1:
     answer = shortcuts()
 case "spaces" where arguments.count == 1:
@@ -255,6 +361,7 @@ default:
     usage()
 }
 answer.merge(access()) { first, _ in first }
+answer["started"] = started
 answer["time"] = Date().timeIntervalSince1970
 let line = String(decoding: try JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys]), as: UTF8.self)
 print(line)

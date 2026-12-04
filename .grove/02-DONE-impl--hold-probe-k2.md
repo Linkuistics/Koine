@@ -62,3 +62,44 @@ Control events in its own event stream.
   establishes it.
 - Run each VM witness and its action in one guest script with a guard
   directory. Fail the run when the watch did not span the action.
+
+## Decisions (running log)
+
+- **Zed follows its own event stream, and route A serves its switcher.** On
+  2026-12-04, the first exploration and VM run 1 showed a route A release
+  that did not commit. Runs 2, 3 and 4 committed, and run 4 committed in 10 of
+  10 walks. An earlier entry in this log said that Zed reads the session state
+  when its switcher opens. Zed 1.25.3's source shows otherwise.
+  `TabSwitcher::new` keeps `window.modifiers()` only when that value holds a
+  modifier. `Window::modifiers()` returns a field that GPUI sets from each
+  ModifiersChanged event and each mouse event. GPUI reads
+  `[NSEvent modifierFlags]`, the session state, only when the window becomes
+  active or inactive. Run 4's walk 7 shows that this class property stays 0
+  during a route A post. So a mouse event or an activation between the
+  Control-down and the Tab can clear the held Control. In run 5, walk 9
+  showed both causes in 3 of 3 walks each. A pointer move after the Tab left
+  the commit intact.
+- **The VM run records the release, and it does not fail on it.** The release
+  in Zed is a finding about Zed, not a fault of the harness. The run fails
+  only when the route A hold opens no switcher, or when the HID control walk
+  does not commit a tab.
+- **The probe adds a HID form of each hold command.** It is a control run in
+  the VM only. It shows that the witnesses can see a session-wide hold, and
+  that Zed commits on the release when the session state holds Control.
+- **Each walk on the host is one command with timed pauses.** A reply typed
+  into the terminal during a walk would take the front from Dia. So Antony
+  watches each walk, and he reports after it ends. The exit trap of the host
+  script sends Escape and the release when a walk stops early.
+- **Walk 4 presses Shift-F19, not Shift alone.** The VNC channel of TestAnyware
+  sends Shift only as the modifier of another key, and Zed binds no action to
+  F19.
+- **Dia does not follow its own event stream for its recent-tab list.** On
+  2026-12-04, Antony set the time of the host part, and he approved each walk.
+  Under route A, each Control-Tab switched tabs at once, and Dia showed no
+  list. His hand press of Control-Tab showed the list. So did the walk at the
+  HID event tap, which Antony approved as a control. The three other walks
+  need the list under route A, so they did not run. Antony chose to retire the
+  leaf with this result, and the design leaf chooses the route.
+- **Each host walk waits for the switch of Space.** Dia was in a Space of its
+  own. The first route A walk showed nothing, and the repeat with a wait of 3 s
+  more switched tabs. So the record does not count the first walk.

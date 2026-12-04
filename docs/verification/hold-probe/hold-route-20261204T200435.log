@@ -1,0 +1,158 @@
+
+== Start a clean VM (koine-verify-78277)
+waiting for a macOS guest slot: request r-23520d06, place 1, 1 waiter, slots held by no VM
+Setting guest display resolution to 1920x1080 px...
+  set-display-mode: switched main display to 1920x1080 pt @ 1x (1920x1080 px, modeID 10)
+VNC size wait: the first session read 1280x720. Session 2 read 1920x1080 after 0.26 s.
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Gatekeeper: assessments enabled
+alpha.txt
+bravo.txt
+charlie.txt
+Zed: 1.25.3
+
+== Zed in front with three tabs
+front app: Zed (pid 616)
+Zed pid 616, window [0,30,1024,681]
+zed (start): word Kilimanjaro, switcher rows 0
+session keyboard state: {"session":{"control":false,"controlKeyDown":false,"flags":0},"hid":{"control":false,"controlKeyDown":false,"flags":0},"front":"Zed"}
+
+== Walk 1, route A: open, stay open, Tab and Shift-Tab, then the release of Control
+w1-down: {"command":"hold-down","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":78,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+w1-open: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":89,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w1-open): word Matterhorn, switcher rows 3
+zed (w1-later): word Matterhorn, switcher rows 3
+session keyboard state during the hold: {"session":{"control":false,"controlKeyDown":false,"flags":0},"hid":{"control":false,"controlKeyDown":false,"flags":0},"front":"Zed"}
+w1-next: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":89,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w1-next): word Everest, switcher rows 3
+w1-back: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"shift+tab","events":[[56,true,393216],[48,true,393216],[48,false,393216],[56,false,262144]]}
+  witness: {"samples":87,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w1-back): word Matterhorn, switcher rows 3
+w1-release: {"command":"hold-up","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":86,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w1-release): word Matterhorn, switcher rows 0
+OBSERVED: walk 1: the route A release of Control closed the switcher and switched to the highlighted tab (Kilimanjaro -> Matterhorn)
+zed (w1-check): word Matterhorn, switcher rows 0
+OBSERVED: walk 1: after a plain Escape, the editor shows Matterhorn
+
+== Walk 2, control run at the HID event tap: the same walk with a session-wide hold
+w2-down: {"command":"hold-down","route":"CGEventPost(kCGHIDEventTap)","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":49,"sessionControl":true,"hidControl":true,"fronts":["Zed"]}
+w2-open: {"command":"hold-step","route":"CGEventPost(kCGHIDEventTap)","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":90,"sessionControl":true,"hidControl":true,"fronts":["Zed"]}
+zed (w2-open): word Kilimanjaro, switcher rows 3
+w2-next: {"command":"hold-step","route":"CGEventPost(kCGHIDEventTap)","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":91,"sessionControl":true,"hidControl":true,"fronts":["Zed"]}
+zed (w2-next): word Everest, switcher rows 3
+w2-release: {"command":"hold-up","route":"CGEventPost(kCGHIDEventTap)","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":86,"sessionControl":true,"hidControl":true,"fronts":["Zed"]}
+zed (w2-release): word Everest, switcher rows 0
+session keyboard state after the release: {"session":{"control":false,"controlKeyDown":false,"flags":0},"hid":{"control":false,"controlKeyDown":false,"flags":0},"front":"Zed"}
+OBSERVED: walk 2: the HID release of Control closed the switcher and switched to the highlighted tab (Matterhorn -> Everest)
+
+== Walk 3, route A: open, Tab, then Escape and the release
+w3-down: {"command":"hold-down","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":50,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+w3-open: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":85,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w3-open): word Matterhorn, switcher rows 3
+w3-next: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":88,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w3-next): word Kilimanjaro, switcher rows 3
+w3-escape: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"escape","events":[[53,true,262144],[53,false,262144]]}
+  witness: {"samples":86,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w3-escape): word Everest, switcher rows 0
+OBSERVED: walk 3: after Escape, the switcher shows 0 rows and the editor Everest (start Everest, highlighted Kilimanjaro)
+w3-release: {"command":"hold-up","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":85,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w3-release): word Everest, switcher rows 0
+OBSERVED: walk 3: after the release, the switcher shows 0 rows and the editor Everest; the tab is unchanged: yes
+zed (w3-check): word Everest, switcher rows 0
+
+== Walk 4, route A: a real Shift-F19 press and pointer moves during the hold
+w4-down: {"command":"hold-down","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":47,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+w4-open: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":86,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w4-open): word Kilimanjaro, switcher rows 3
+zed (w4-shift): word Kilimanjaro, switcher rows 0
+OBSERVED: walk 4: after a real Shift-F19 press, the switcher shows 0 rows and the editor Kilimanjaro (highlighted Kilimanjaro)
+zed (w4-pointer): word Kilimanjaro, switcher rows 0
+OBSERVED: walk 4: after pointer moves over Zed, the switcher shows 0 rows and the editor Kilimanjaro
+w4-escape: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"escape","events":[[53,true,262144],[53,false,262144]]}
+  witness: {"samples":85,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+w4-release: {"command":"hold-up","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":84,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w4-end): word Kilimanjaro, switcher rows 0
+OBSERVED: walk 4: after Escape and the release, the switcher shows 0 rows and the editor Kilimanjaro (start Everest)
+zed (w4-check): word Kilimanjaro, switcher rows 0
+
+== Walk 5, route A: the hold while Zed is in the background
+front app: Key Witness (pid 1529)
+w5-down: {"command":"hold-down","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":48,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+w5-open: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":157,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+zed (w5-open): word Everest, switcher rows 3
+OBSERVED: walk 5: with the key witness in front, Control and Tab to Zed: the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Everest (start Kilimanjaro)
+w5-next: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":86,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+zed (w5-next): word Matterhorn, switcher rows 3
+OBSERVED: walk 5: after Tab, the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Matterhorn
+w5-release: {"command":"hold-up","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":83,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+zed (w5-release): word Matterhorn, switcher rows 3
+OBSERVED: walk 5: after the release, the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Matterhorn
+key witness: []
+front app: Zed (pid 616)
+zed (w5-front): word Matterhorn, switcher rows 3
+OBSERVED: walk 5: with Zed in front again, the switcher shows 3 rows and the editor Matterhorn
+zed (w5-check): word Matterhorn, switcher rows 3
+w5-close: {"command":"send","route":"CGEventPostToPid","held":null,"chord":"escape","events":[[53,true,0],[53,false,0]]}
+  witness: {"samples":89,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w5-closed): word Matterhorn, switcher rows 0
+
+== Walk 6, route A: the front app changes during the hold
+w6-down: {"command":"hold-down","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,true,262144]]}
+  witness: {"samples":46,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+w6-open: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"tab","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":86,"sessionControl":false,"hidControl":false,"fronts":["Zed"]}
+zed (w6-open): word Kilimanjaro, switcher rows 3
+front app: Key Witness (pid 1529)
+zed (w6-away): word Kilimanjaro, switcher rows 3
+OBSERVED: walk 6: with the key witness in front, the switcher shows 3 rows and the editor Kilimanjaro (start Matterhorn, highlighted Kilimanjaro)
+w6-escape: {"command":"hold-step","route":"CGEventPostToPid","held":"ctrl","chord":"escape","events":[[53,true,262144],[53,false,262144]]}
+  witness: {"samples":82,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+w6-release: {"command":"hold-up","route":"CGEventPostToPid","held":"ctrl","chord":null,"events":[[59,false,0]]}
+  witness: {"samples":79,"sessionControl":false,"hidControl":false,"fronts":["Key Witness"]}
+key witness: []
+OBSERVED: walk 6: the key witness in front recorded 0 key events, and none from the probe
+front app: Zed (pid 616)
+zed (w6-front): word Matterhorn, switcher rows 0
+OBSERVED: walk 6: with Zed in front again, the switcher shows 0 rows and the editor Matterhorn; the tab is unchanged: yes
+zed (w6-check): word Matterhorn, switcher rows 0
+session keyboard state at the end: {"session":{"control":false,"controlKeyDown":false,"flags":0},"hid":{"control":false,"controlKeyDown":false,"flags":0},"front":"Zed"}
+
+== Result
+- walk 1: the route A release of Control closed the switcher and switched to the highlighted tab (Kilimanjaro -> Matterhorn)
+- walk 1: after a plain Escape, the editor shows Matterhorn
+- walk 2: the HID release of Control closed the switcher and switched to the highlighted tab (Matterhorn -> Everest)
+- walk 3: after Escape, the switcher shows 0 rows and the editor Everest (start Everest, highlighted Kilimanjaro)
+- walk 3: after the release, the switcher shows 0 rows and the editor Everest; the tab is unchanged: yes
+- walk 4: after a real Shift-F19 press, the switcher shows 0 rows and the editor Kilimanjaro (highlighted Kilimanjaro)
+- walk 4: after pointer moves over Zed, the switcher shows 0 rows and the editor Kilimanjaro
+- walk 4: after Escape and the release, the switcher shows 0 rows and the editor Kilimanjaro (start Everest)
+- walk 5: with the key witness in front, Control and Tab to Zed: the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Everest (start Kilimanjaro)
+- walk 5: after Tab, the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Matterhorn
+- walk 5: after the release, the front app during the post ["Key Witness"], the switcher shows 3 rows and the editor Matterhorn
+- walk 5: with Zed in front again, the switcher shows 3 rows and the editor Matterhorn
+- walk 6: with the key witness in front, the switcher shows 3 rows and the editor Kilimanjaro (start Matterhorn, highlighted Kilimanjaro)
+- walk 6: the key witness in front recorded 0 key events, and none from the probe
+- walk 6: with Zed in front again, the switcher shows 0 rows and the editor Matterhorn; the tab is unchanged: yes
+RESULT: every walk ran, and each route A post left both keyboard states without Control

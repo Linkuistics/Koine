@@ -1,0 +1,54 @@
+
+== 22:09:06 The consent of the terminal, read without a dialog
+{"trusted":true,"postAccess":true,"listenAccess":true,"session":{"control":false,"controlKeyDown":false,"flags":0},"hid":{"control":false,"controlKeyDown":false,"flags":0},"front":"com.googlecode.iterm2"}
+Dia: pid 4885, 1.60.1
+macOS: 27.2.1 (26B131)
+
+== 22:09:53 Walk: open, stay open, Tab and Shift-Tab, then the release of Control
+Dia in front, pid 4885
+start tab: {"window":true,"titlePresent":true,"tabs":39,"selectedIndex":38}
+down: {"command":"hold-down","held":"ctrl","chord":null,"target":"Dia","events":[[59,true,262144]]}
+  witness: {"samples":39,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+open: {"command":"hold-step","held":"ctrl","chord":"tab","target":"Dia","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":37,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+tab: {"command":"hold-step","held":"ctrl","chord":"tab","target":"Dia","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":37,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+shift-tab: {"command":"hold-step","held":"ctrl","chord":"shift+tab","target":"Dia","events":[[56,true,393216],[48,true,393216],[48,false,393216],[56,false,262144]]}
+  witness: {"samples":37,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+release: {"command":"hold-up","held":"ctrl","chord":null,"target":"Dia","events":[[59,false,0]]}
+  witness: {"samples":36,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+front tab: {"titlePresent":true,"tabs":39,"selectedIndex":38,"changed":false}
+Antony reports: did the switcher open and stay open, did the highlight move, and did Dia switch tabs?
+
+== 22:19:39 Walk: open, stay open, Tab and Shift-Tab, then the release of Control
+Dia in front, pid 4885
+start tab: {"window":true,"titlePresent":true,"tabs":39,"selectedIndex":32}
+down: {"command":"hold-down","held":"ctrl","chord":null,"target":"Dia","events":[[59,true,262144]]}
+  witness: {"samples":57,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+open: {"command":"hold-step","held":"ctrl","chord":"tab","target":"Dia","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":37,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+tab: {"command":"hold-step","held":"ctrl","chord":"tab","target":"Dia","events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":35,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+shift-tab: {"command":"hold-step","held":"ctrl","chord":"shift+tab","target":"Dia","events":[[56,true,393216],[48,true,393216],[48,false,393216],[56,false,262144]]}
+  witness: {"samples":36,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+release: {"command":"hold-up","held":"ctrl","chord":null,"target":"Dia","events":[[59,false,0]]}
+  witness: {"samples":35,"sessionControl":false,"hidControl":false,"fronts":["company.thebrowser.dia"]}
+front tab: {"titlePresent":true,"tabs":39,"selectedIndex":31,"changed":true}
+Antony reports: did the switcher open and stay open, did the highlight move, and did Dia switch tabs?
+
+== 22:22:11 Control walk at the HID event tap: open, stay open, Tab and Shift-Tab, then the release
+Dia in front, pid 4885
+start tab: {"window":true,"titlePresent":true,"tabs":39,"selectedIndex":31}
+down: {"command":"hold-down","held":"ctrl","chord":null,"target":null,"events":[[59,true,262144]]}
+  witness: {"samples":38,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+open: {"command":"hold-step","held":"ctrl","chord":"tab","target":null,"events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":36,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+tab: {"command":"hold-step","held":"ctrl","chord":"tab","target":null,"events":[[48,true,262144],[48,false,262144]]}
+  witness: {"samples":36,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+shift-tab: {"command":"hold-step","held":"ctrl","chord":"shift+tab","target":null,"events":[[56,true,393216],[48,true,393216],[48,false,393216],[56,false,262144]]}
+  witness: {"samples":35,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+release: {"command":"hold-up","held":"ctrl","chord":null,"target":null,"events":[[59,false,0]]}
+  witness: {"samples":35,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+after the release: {"session":false,"hid":false}
+front tab: {"titlePresent":true,"tabs":39,"selectedIndex":32,"changed":true}
+Antony reports: did the switcher open and stay open, did the highlight move, and did Dia switch tabs?

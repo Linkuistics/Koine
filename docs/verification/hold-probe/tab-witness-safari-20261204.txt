@@ -1,0 +1,17 @@
+# The control of the tab witness (Fixtures/HoldWitness tab), in a clone of
+# koine-launchers-prepared (macOS 27.0.1, Safari 27.0.1), on 2026-12-04 at
+# about 00:31 guest time. Safari showed two local pages as two tabs.
+
+$ HoldWitness tab $P t2 record; HoldWitness tab $P t2 compare; HoldWitness tab $P t2 compare
+{"command":"tab","mode":"record","pid":691,"selectedIndex":1,"tabs":2,"time":1796373081.1449342,"titlePresent":true,"trusted":true,"window":true}
+{"changed":false,"command":"tab","mode":"compare","pid":691,"selectedIndex":1,"tabs":2,"time":1796373081.169167,"titlePresent":true,"trusted":true,"window":true}
+{"changed":false,"command":"tab","mode":"compare","pid":691,"selectedIndex":1,"tabs":2,"time":1796373081.191591,"titlePresent":true,"trusted":true,"window":true}
+
+$ record; sleep 2; compare; send cmd+shift+[ ; compare; send cmd+shift+] ; compare   (jq: selectedIndex, tabs, changed)
+{"selectedIndex":1,"tabs":2,"changed":false}
+{"selectedIndex":0,"tabs":2,"changed":true}
+{"selectedIndex":1,"tabs":2,"changed":false}
+
+# An earlier record, taken about 4 s after Safari opened the second page,
+# compared as changed before any switch. The page was still loading, so the
+# record and the compare read different states. A record needs a settled tab.
