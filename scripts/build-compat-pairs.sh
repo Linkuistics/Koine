@@ -6,10 +6,13 @@
 #   baseline  the RELEASED revision (v0.1.0, or KOINE_BASELINE_REVISION): framework
 #             1.0, before the additional-capabilities feature, with its host,
 #             fixture and desktop provider (scripts/build-baseline-host.sh)
-#   newer     this working tree as it is: framework 1.1, which serves
-#             `additional-capabilities-v1`, with its host and fixture
+#   newer     this working tree as it is: framework 1.2, which serves
+#             `additional-capabilities-v1` and `grant-bound-lifetimes-v1`, with its
+#             host and fixture
 #   later     later revisions of the fixture, from the newer tree's source, each
-#             compiled against the framework its name says
+#             compiled against the framework its name says. One of them is compiled
+#             against the framework 1.1 of the released Koine 0.7.0, so it needs
+#             released-0.7.0 first
 #   workspace the newer tree's workspace provider (release/schema 1.0.2), sealed and
 #             approved as the application seals it (newer/products/WorkspaceProviders),
 #             and the same source stating first-party-selection-v1, which an earlier
@@ -123,9 +126,11 @@ FEATURE='additional-capabilities-v1'
 # Newer source for the baseline: compiled against framework 1.0, it uses no newer
 # declaration and declares no newer requirement.
 later_fixture revision2 baseline "-D FIXTURE_REVISION_2" 'm["version"] = "1.1.0"'
-# The same source and the same claim, compiled against framework 1.1. This minor
-# adds no requirement to a protocol, so its conformance records no default for one
-# and the binary needs nothing 1.1 added: the manifest does not lie.
+# The same source and the same claim, compiled against framework 1.2. Minor 2 adds a
+# requirement to `Provider`, `grantEnded(_:)`, with a default. The conformance records
+# that default and the requirement's descriptor, which only 1.2 has, so the claim of
+# minor 0 is false and an older host's dynamic loader refuses the binary
+# (docs/specs/machine.md: compile against the oldest minor a plugin declares).
 later_fixture revision2-built-against-newer newer "-D FIXTURE_REVISION_2" \
     'm["version"] = "1.1.0"'
 # The same source using the feature, which it declares in the manifest and the
@@ -144,7 +149,24 @@ later_fixture additional-undeclared newer "-D FIXTURE_ADDITIONAL -D FIXTURE_UNDE
 # A descriptor that declares the feature under a manifest that does not.
 later_fixture additional-manifest-omits newer "-D FIXTURE_ADDITIONAL" \
     "m['version'] = '1.1.0'; m['framework']['minimumMinor'] = 1"
+# A provider of minor 1 as a plugin author built it for Koine 0.7.0: the same source
+# using additional capabilities, compiled against the released framework 1.1. The
+# newer host must run it unchanged.
+later_fixture additional-built-against-1.1 released-0.7.0 "-D FIXTURE_ADDITIONAL" \
+    "m['version'] = '1.1.0'; m['framework']['minimumMinor'] = 1; m['requiredFeatures'] = ['${FEATURE}']"
 unset FIXTURE_ADDITIONAL
+
+# Framework minor 2: the source relying on the notice of a grant end, which declares
+# the feature and the minimum minor that carries it. Then the feature under minimum
+# minor 1, which a host of minor 1 refuses by the feature alone and the newer host
+# refuses as an inconsistent manifest.
+GRANT_BOUND='grant-bound-lifetimes-v1'
+export FIXTURE_GRANT_BOUND=1
+later_fixture grant-bound newer "-D FIXTURE_GRANT_BOUND" \
+    "m['version'] = '1.2.0'; m['framework']['minimumMinor'] = 2; m['requiredFeatures'] = ['${GRANT_BOUND}']"
+later_fixture grant-bound-feature-only newer "-D FIXTURE_GRANT_BOUND" \
+    "m['version'] = '1.2.0'; m['framework']['minimumMinor'] = 1; m['requiredFeatures'] = ['${GRANT_BOUND}']"
+unset FIXTURE_GRANT_BOUND
 
 # The workspace provider of the newer tree, by its own build definition against that tree's
 # framework, sealed and approved as the application seals it; then the same source with the

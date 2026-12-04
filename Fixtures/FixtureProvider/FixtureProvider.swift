@@ -96,6 +96,24 @@ final class FixtureProviderFactory: NSObject, ProviderFactory {
         #else
             var features: [String] = []
         #endif
+        #if FIXTURE_GRANT_BOUND
+            // Framework minor 2: the request scope and the notices of grant ends,
+            // served as fields so a test can compare them (docs/specs/machine.md,
+            // "Grant-bound lifetimes").
+            fields += [
+                ProviderFieldRegistration(
+                    coordinate: "Query.fixtureGrantScope", resolverId: "grantScope", authority: .read
+                ),
+                ProviderFieldRegistration(
+                    coordinate: "Query.fixtureEndedScopes", resolverId: "endedScopes", authority: .read
+                ),
+                ProviderFieldRegistration(
+                    coordinate: "Mutation.fixtureRecordLifecycle", resolverId: "recordLifecycle",
+                    authority: .control
+                ),
+            ]
+            features.append(ProviderDescriptor.grantBoundLifetimesFeature)
+        #endif
         #if FIXTURE_SELECTION
             // A newly published first-party update states the host feature that
             // lets an earlier host refuse it before dlopen. It is a plain string:
@@ -142,6 +160,10 @@ final class FixtureProvider: Provider, @unchecked Sendable {
     private var calls: [String: Int] = [:]
     private var gated: Set<String> = []
     private var held: [CheckedContinuation<Void, Never>] = []
+    /// FIXTURE_GRANT_BOUND: each scope of `grantEnded(_:)`, and the file that
+    /// `fixtureRecordLifecycle` names.
+    private var endedScopes: [String] = []
+    private var lifecycleLog: String?
 
     func start() async throws {
         koineFixtureMarker("start")
@@ -159,7 +181,8 @@ final class FixtureProvider: Provider, @unchecked Sendable {
     // for the binary compatibility pairs: FIXTURE_REVISION_2 is newer source
     // that uses only the baseline framework, and FIXTURE_ADDITIONAL also uses
     // the declarations framework minor 1 added (docs/specs/machine.md,
-    // "Additional capability requirements"). FIXTURE_UNDECLARED, with it, omits
+    // "Additional capability requirements"). FIXTURE_GRANT_BOUND uses those of
+    // minor 2 (docs/specs/machine.md, "Grant-bound lifetimes"). FIXTURE_UNDECLARED, with it, omits
     // the feature from the descriptor: the use a host must refuse. FIXTURE_SELECTION
     // declares `first-party-selection-v1`, as a newly published first-party
     // update does (scripts/build-selection-fixtures.sh).
@@ -173,7 +196,26 @@ final class FixtureProvider: Provider, @unchecked Sendable {
         #endif
     }
 
-    func stop() async {}
+    #if FIXTURE_GRANT_BOUND
+        func stop() async { record("stop") }
+
+        func grantEnded(_ grantScope: String) async {
+            lock.withLock { endedScopes.append(grantScope) }
+            record("grantEnded \(grantScope)")
+        }
+
+        /// Appends one line to the file that `fixtureRecordLifecycle` named. The
+        /// file outlives the host, so a test reads it after an orderly stop.
+        private func record(_ line: String) {
+            guard let path = lock.withLock({ lifecycleLog }) else { return }
+            guard let handle = FileHandle(forWritingAtPath: path) else { return }
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data((line + "\n").utf8))
+        }
+    #else
+        func stop() async {}
+    #endif
 
     func resolve(_ request: ResolutionRequest) async -> ResolutionResult {
         let id = request.resolverId
@@ -242,6 +284,20 @@ final class FixtureProvider: Provider, @unchecked Sendable {
                     }
                 )
             )
+        #if FIXTURE_GRANT_BOUND
+            case "grantScope":
+                return .success(.string(request.grantScope))
+            case "endedScopes":
+                return .success(.list(lock.withLock { endedScopes }.map(ProviderValue.string)))
+            case "recordLifecycle":
+                guard case .string(let path)? = request.arguments["path"],
+                    FileManager.default.createFile(atPath: path, contents: Data())
+                else {
+                    return .failure(ProviderFailure(kind: .failed, message: "No log file."))
+                }
+                lock.withLock { lifecycleLog = path }
+                return .success(.bool(true))
+        #endif
         case "closeGate":
             guard case .string(let resolver)? = request.arguments["resolver"] else {
                 return .failure(ProviderFailure(kind: .failed, message: "No resolver."))

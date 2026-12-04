@@ -1,4 +1,5 @@
 import Foundation
+import KoineProviderAPI
 import KoineServer
 import Testing
 
@@ -144,8 +145,10 @@ private final class Bench: @unchecked Sendable {
     private var hook: OrderingHook = { _ in }
     private var seen: [OrderingPoint] = []
 
-    init() throws {
-        engine = try Engine(store: store, instanceId: "bench-instance", policy: .version1) {
+    init(providers: [ActiveProvider] = []) throws {
+        engine = try Engine(
+            store: store, instanceId: "bench-instance", policy: .version1, providers: providers
+        ) {
             [unowned self] point in
             let hook = self.lock.withLock {
                 self.seen.append(point)
@@ -216,6 +219,43 @@ private final class Bench: @unchecked Sendable {
     func state(of id: String) -> GrantState? { store.stored.first { $0.id == id }?.state }
 }
 
+/// A provider with one control action. It records the grant scope of each request
+/// and each scope of a grant end, in the order they arrive.
+private final class ScopeRecorder: Provider, @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [String] = []
+
+    var events: [String] { lock.withLock { seen } }
+
+    func start() async throws {}
+    func stop() async {}
+
+    func resolve(_ request: ResolutionRequest) async -> ResolutionResult {
+        lock.withLock { seen.append("request \(request.grantScope)") }
+        return .success(.bool(true))
+    }
+
+    func grantEnded(_ grantScope: String) async {
+        lock.withLock { seen.append("grantEnded \(grantScope)") }
+    }
+
+    func active() -> ActiveProvider {
+        ActiveProvider(
+            descriptor: ProviderDescriptor(
+                providerId: "scoped", graphQLPrefix: "Scoped",
+                schemaSDL: "extend type Mutation { \"scoped:control.\" scopedAct: Boolean! }",
+                fields: [
+                    ProviderFieldRegistration(
+                        coordinate: "Mutation.scopedAct", resolverId: "act", authority: .control
+                    )
+                ],
+                requiredFeatures: [ProviderDescriptor.grantBoundLifetimesFeature]
+            ),
+            provider: self
+        )
+    }
+}
+
 private final class Fired: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
@@ -284,6 +324,52 @@ private func isOutcome(_ outcome: EngineResponse.Outcome, _ expected: EngineResp
         let next = try await bench.run(Self.createLate, as: client.principal)
         #expect(isOutcome(next.outcome, .unauthenticated))
         #expect(bench.store.stored.count == 2)
+    }
+
+    /// A revocation that commits at the `.admitted` point of a provider action: dispatch won, so the action runs and
+    /// is reported. The notice of the revocation carries the scope of that request, and the provider receives it
+    /// before the action, because the revocation finished at that point (docs/specs/machine.md, "Grant-bound
+    /// lifetimes"). Nothing further starts under the grant.
+    @Test func aRevocationAtTheAdmittedPointNamesTheScopeOfThatRequest() async throws {
+        let recorder = ScopeRecorder()
+        let bench = try Bench(providers: [recorder.active()])
+        await bench.engine.startProviders()
+        let client = try await bench.grant("client", ["scoped:control"])
+        bench.when(.admitted("Mutation.scopedAct")) { await bench.revoke(client.id) }
+
+        let reply = try await bench.run("mutation { scopedAct }", as: client.principal)
+
+        #expect(isOutcome(reply.outcome, .executed))
+        #expect(reply.errors.isEmpty)
+        #expect(reply.data?["scopedAct"] as? Bool == true)
+        #expect(bench.state(of: client.id) == .revoked)
+        let events = recorder.events
+        #expect(events.count == 2, "\(events)")
+        let scope = String(events.last?.dropFirst("request ".count) ?? "")
+        #expect(scope.utf8.count == 32, "the request carried a scope")
+        #expect(events == ["grantEnded \(scope)", "request \(scope)"])
+
+        let next = try await bench.run("mutation { scopedAct }", as: client.principal)
+        #expect(isOutcome(next.outcome, .unauthenticated))
+        #expect(recorder.events.count == 2)
+        await bench.engine.stopProviders()
+    }
+
+    /// A revocation at the point after preflight: the grant had an admission there, so the notice names its scope,
+    /// and no action reaches the provider.
+    @Test func aRevocationAfterPreflightNotifiesAndDispatchesNothing() async throws {
+        let recorder = ScopeRecorder()
+        let bench = try Bench(providers: [recorder.active()])
+        await bench.engine.startProviders()
+        let client = try await bench.grant("client", ["scoped:control"])
+        bench.when(.preflightPassed) { await bench.revoke(client.id) }
+
+        let reply = try await bench.run("mutation { scopedAct }", as: client.principal)
+
+        #expect(reply.kind(at: ["scopedAct"]) == "permission")
+        #expect(recorder.events.count == 1)
+        #expect(recorder.events.first?.hasPrefix("grantEnded ") == true)
+        await bench.engine.stopProviders()
     }
 
     @Test func aReadRevokedBeforePublicationIsNotPublished() async throws {

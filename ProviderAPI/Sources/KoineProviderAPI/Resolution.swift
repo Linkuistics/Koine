@@ -9,6 +9,12 @@ public struct ResolutionRequest: Sendable {
     /// The value this provider returned for the enclosing object, or nil for a
     /// root field.
     public var parent: ProviderValue?
+    /// Framework minor 2. An opaque scope for the grant that admitted the
+    /// request. The host draws it at random for each grant in each run, so it
+    /// is not the identifier of the grant and it confers no authority. It is
+    /// empty for a principal without a grant. `Provider.grantEnded(_:)` names
+    /// the same scope when the user revokes that grant.
+    public var grantScope: String
 
     public init(resolverId: String, arguments: [String: ProviderValue], parent: ProviderValue?) {
         self.init(requestId: "", resolverId: resolverId, arguments: arguments, parent: parent)
@@ -18,10 +24,22 @@ public struct ResolutionRequest: Sendable {
         requestId: String, resolverId: String, arguments: [String: ProviderValue],
         parent: ProviderValue?
     ) {
+        self.init(
+            requestId: requestId, resolverId: resolverId, arguments: arguments, parent: parent,
+            grantScope: ""
+        )
+    }
+
+    /// Framework minor 2.
+    public init(
+        requestId: String, resolverId: String, arguments: [String: ProviderValue],
+        parent: ProviderValue?, grantScope: String
+    ) {
         self.requestId = requestId
         self.resolverId = resolverId
         self.arguments = arguments
         self.parent = parent
+        self.grantScope = grantScope
     }
 }
 

@@ -188,15 +188,17 @@ struct Holds: Sendable {
     /// 4. When the target is Koine, the outcome is `PROTECTED_TARGET`.
     /// 5. When macOS does not report the process as an app, it is `unavailable`.
     /// 6. When a hold is open, the outcome is `HOLD_OPEN`.
-    /// 7. On the session route, when the target is not the front app, the outcome is `TARGET_NOT_FRONT`.
-    /// 8. Create every event of the press and the opening chord. When macOS does not create one, send nothing.
-    /// 9. Open the hold, start the bound and record whether the target is the front app. The posts are the press by
-    ///    the route and the opening chord to the target. The outcome is `STARTED`.
+    /// 7. When the host reported the grant of the request as ended, record the new hold as ended with
+    ///    `GRANT_REVOKED`. The outcome is `ENDED`, and the hold sends nothing.
+    /// 8. On the session route, when the target is not the front app, the outcome is `TARGET_NOT_FRONT`.
+    /// 9. Create every event of the press and the opening chord. When macOS does not create one, send nothing.
+    /// 10. Open the hold with the grant scope, start the bound and record whether the target is the front app. The
+    ///     posts are the press by the route and the opening chord to the target. The outcome is `STARTED`.
     ///
-    /// Every refusal comes before the first event. The step of a revoked grant comes with `hold-lifecycle-k5`.
+    /// Every refusal comes before the first event.
     mutating func start<Event>(
         target reference: String, modifiers list: [InputModifier], opening: HoldChord, cancel: HoldChord,
-        route: HoldRoute, koine: KoineIdentity, now: Duration, environment: HoldEnvironment<Event>
+        route: HoldRoute, scope: String, koine: KoineIdentity, now: Duration, environment: HoldEnvironment<Event>
     ) -> HoldAction<Event> {
         let held = InputModifier.set(list)
         guard !held.isEmpty else { return .failure(.invalidModifiers) }
@@ -213,6 +215,11 @@ struct Holds: Sendable {
         }
         guard app != nil else { return .failure(.unavailable(Keystroke.notAnApp)) }
         guard ledger.current == nil else { return .receipt(.holdOpen) }
+        if ledger.hasEnded(scope: scope) {
+            // Nothing was sent, so nothing needs cleanup: every event of the end, which is none, was posted.
+            let end = InteractionEnd(reason: .grantRevoked, cleanup: .sent)
+            return .receipt(.ended, hold: ledger.record(end), end: end)
+        }
         if route == .session, environment.front() != process.pid { return .receipt(.targetNotFront) }
         let press = HoldEvents.press(held)
         let opened = HoldEvents.chord(opening, held: held)
@@ -223,7 +230,7 @@ struct Holds: Sendable {
         let front = route == .session ? process.pid : environment.front()
         let hold = ledger.open(
             HeldInteraction(target: process, modifiers: held, cancel: cancel, route: route), targetPid: process.pid,
-            frontPid: front, now: now
+            frontPid: front, scope: scope, now: now
         )
         return .receipt(
             .started, hold: hold,
@@ -334,6 +341,13 @@ struct Holds: Sendable {
     mutating func targetEnded<Event>(pid: Int32, environment: HoldEnvironment<Event>) -> [HoldPost<Event>] {
         guard ledger.current?.targetPid == pid else { return [] }
         return finish(.targetEnded, environment: environment).posts
+    }
+
+    /// The host calls `Provider.grantEnded(_:)` after it commits a revocation. The logic keeps the scope for the run,
+    /// and it ends the open hold of that scope as a cancel.
+    mutating func grantEnded<Event>(_ scope: String, environment: HoldEnvironment<Event>) -> [HoldPost<Event>] {
+        guard ledger.grantEnded(scope) else { return [] }
+        return finish(.grantRevoked, environment: environment).posts
     }
 
     /// The host calls `Provider.stop()` when Koine quits in order. It ends the open hold as a cancel.

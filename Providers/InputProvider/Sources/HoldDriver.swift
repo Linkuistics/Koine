@@ -42,11 +42,11 @@ final class HoldDriver {
 
     func start(
         target: String, modifiers: [InputModifier], opening: HoldChord, cancel: HoldChord, route: HoldRoute,
-        koine: KoineIdentity
+        scope: String, koine: KoineIdentity
     ) -> Result<HoldReceipt, HoldFailure> {
         let action = holds.start(
-            target: target, modifiers: modifiers, opening: opening, cancel: cancel, route: route, koine: koine,
-            now: now, environment: environment
+            target: target, modifiers: modifiers, opening: opening, cancel: cancel, route: route, scope: scope,
+            koine: koine, now: now, environment: environment
         )
         return apply(action)
     }
@@ -95,6 +95,12 @@ final class HoldDriver {
 
     private func targetEnded(pid: Int32) {
         post(holds.targetEnded(pid: pid, environment: environment))
+        schedule()
+    }
+
+    /// The host committed the revocation of the grant of this scope. It ends the open hold of that scope as a cancel.
+    func grantEnded(_ scope: String) {
+        post(holds.grantEnded(scope, environment: environment))
         schedule()
     }
 

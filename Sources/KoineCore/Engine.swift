@@ -115,7 +115,8 @@ public final class Engine: Sendable {
         }
         let schema = composition.schema
         let contributions = composition.accepted
-        lifecycles = contributions.map(\.lifecycle)
+        let lifecycles = contributions.map(\.lifecycle)
+        self.lifecycles = lifecycles
         let activeProviderIds = Set(contributions.map(\.providerId))
         let diagnostics = ProviderDiagnostics(composition.diagnostics)
         self.diagnostics = diagnostics
@@ -133,7 +134,10 @@ public final class Engine: Sendable {
             store: store, authority: authority, instanceId: instanceId,
             schemaDigest: schemaDigest, providerStatuses: statusReport.all,
             osPermissions: osPermissions,
-            providerCapabilities: contributions.flatMap { [$0.readCapability, $0.controlCapability] }
+            providerCapabilities: contributions.flatMap { [$0.readCapability, $0.controlCapability] },
+            grantEnded: { [lifecycles] scope in
+                for lifecycle in lifecycles { await lifecycle.grantEnded(scope) }
+            }
         ).registrations
         for contribution in contributions {
             fields.merge(
@@ -511,12 +515,12 @@ public final class Engine: Sendable {
                         try scope.admitResolver()
                         let principal = scope.principal
                         required = registration.requirements(for: arguments)
-                        try authority.check(required, for: principal)
+                        let grantScope = try authority.admit(required, for: principal)
                         await reached(.admitted(coordinate))
                         let result = try await registration.resolve(
                             ResolverInput(
                                 parent: source, arguments: arguments, principal: principal,
-                                requestId: scope.requestId
+                                requestId: scope.requestId, grantScope: grantScope
                             )
                         )
                         // An admitted action finishes and is reported. A read is
@@ -636,6 +640,8 @@ struct ResolverInput: Sendable {
     let arguments: Map
     let principal: Principal
     let requestId: String
+    /// The grant scope that the admission check of this field returned.
+    var grantScope = ""
 }
 
 /// Composition's refusals, plus what active providers get wrong later.

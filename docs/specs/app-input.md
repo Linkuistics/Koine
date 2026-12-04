@@ -2,8 +2,8 @@
 
 **This design delivered app input in Koine 0.7.0, and it adds held
 interactions in Koine 0.9.0. This tree serves target capture, chords, Space
-switching and the five hold operations. It does not serve the end on a
-revocation yet, because that end needs provider framework minor 2.**
+switching and the five hold operations, with every end of a hold. The end on a
+revocation uses provider framework minor 2.**
 
 App input is the first input provider. Release 1.0.0 with schema 1.0.0
 captures a target app, and it sends one chord to that app, in front or in the
@@ -398,7 +398,8 @@ The provider acts in this order:
 6. When a hold is open, the outcome is `HOLD_OPEN`.
 7. When the provider has the notice for the grant of the request, Koine
    records the new hold as ended with `GRANT_REVOKED`. The outcome is
-   `ENDED`, and Koine sends nothing.
+   `ENDED`, and Koine sends nothing. The receipt holds the new hold reference
+   and the end. The cleanup is `SENT`, because the end has no event to post.
 8. On the session route, when the target is not the front app, the outcome is
    `TARGET_NOT_FRONT`.
 9. It creates every event of the press and the opening chord. When macOS does
@@ -523,8 +524,9 @@ members in minor 2, under the host feature `grant-bound-lifetimes-v1`:
 
 The input provider records the scope with each hold. On the notice, it ends the
 open hold of that scope with `GRANT_REVOKED`. It keeps the ended scopes for its
-run. The host refuses each later request of a revoked grant before dispatch,
-as it does now.
+run. An empty scope names no grant, so the provider never keeps it as ended.
+The host refuses each later request of a revoked grant before dispatch, as it
+does for every grant.
 
 The host draws the scope inside the authority boundary, in the same critical
 section as the admission check. A revocation reads it in the critical section

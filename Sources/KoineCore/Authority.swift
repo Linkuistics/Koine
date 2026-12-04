@@ -100,11 +100,20 @@ struct InputCoercionError: Error {
 /// "Mutation preflight and revocation": admission checks and the revocation
 /// commit take one lock, so they are totally ordered. A check that precedes a
 /// revocation admits an action that may finish; one that follows it refuses.
-final class Authority: Sendable {
+///
+/// The boundary also keeps the grant scope of each grant that it admitted in
+/// this run (docs/specs/machine.md, "Grant-bound lifetimes"). It draws the scope
+/// in the critical section of the admission check, and a revocation reads it in
+/// the critical section of its commit. So the scope that a revocation returns is
+/// the scope of every request that the boundary admitted before that commit.
+final class Authority: @unchecked Sendable {
     private let store: any GrantStore
     private let policy: RequestPolicy
     private let now: TimeSource
     private let boundary = NSLock()
+    /// The scope of each grant that had an admission in this run, by grant
+    /// identifier. Read and written only while `boundary` is held.
+    private var scopes: [String: String] = [:]
 
     init(store: any GrantStore, policy: RequestPolicy, now: @escaping TimeSource) {
         self.store = store
@@ -180,8 +189,16 @@ final class Authority: Sendable {
 
     /// Commits the revocation durably, inside the boundary, before returning.
     /// Nil when no grant has this ID. A store failure throws and revokes nothing.
-    func revoke(grantId: String) throws -> GrantRecord? {
-        try boundary.withLock { try store.revoke(id: grantId) }
+    /// The scope is the grant scope of this run, which the caller passes to each
+    /// provider after the commit. It is nil when the grant had no admission in
+    /// this run, or when an earlier revocation already returned it, so one
+    /// revocation returns a scope at most once.
+    func revoke(grantId: String) throws -> (grant: GrantRecord?, scope: String?) {
+        try boundary.withLock {
+            let revoked = try store.revoke(id: grantId)
+            guard revoked != nil else { return (nil, nil) }
+            return (revoked, scopes.removeValue(forKey: grantId))
+        }
     }
 
     /// Approval is an authority change, so it is ordered against every
@@ -263,14 +280,17 @@ final class Authority: Sendable {
     /// Whether the engine executes anything for this principal. An anonymous
     /// principal is admitted here and held to its one operation by the engine.
     func admits(_ principal: Principal) throws -> Bool {
-        try boundary.withLock {
-            switch principal {
-            case .anonymous: return true
-            // The stored state: expiry and retention change what the requester
-            // reads, never whether its secret is status-only.
-            case .requester(let id): return try store.request(id: id)?.state.isStatusOnly == true
-            case .grant, .localConsole: return try currentCapabilities(of: principal) != nil
-            }
+        try boundary.withLock { try currentlyAdmits(principal) }
+    }
+
+    /// Called inside the boundary.
+    private func currentlyAdmits(_ principal: Principal) throws -> Bool {
+        switch principal {
+        case .anonymous: return true
+        // The stored state: expiry and retention change what the requester
+        // reads, never whether its secret is status-only.
+        case .requester(let id): return try store.request(id: id)?.state.isStatusOnly == true
+        case .grant, .localConsole: return try currentCapabilities(of: principal) != nil
         }
     }
 
@@ -297,19 +317,47 @@ final class Authority: Sendable {
     /// at a single reading of it, so a revocation that lands between two members
     /// cannot make the first unmet member a later one than it was.
     func check(_ requirements: [FieldAuthority], for principal: Principal) throws {
-        let held: Set<String>?
-        do { held = try capabilities(of: principal) } catch {
-            throw DomainError.failed("The grant store is unavailable.")
-        }
-        for requirement in requirements {
-            try check(requirement, held: held, for: principal)
-        }
+        _ = try admit(requirements, for: principal)
     }
 
     func check(_ requirement: FieldAuthority, for principal: Principal) throws {
         try check([requirement], for: principal)
     }
 
+    /// `check`, which also returns the grant scope of the admitted principal: the
+    /// scope of its grant, drawn at the first admission of that grant in this
+    /// run, or an empty scope for a principal without a grant. The whole check
+    /// and the draw are one critical section of the boundary, so no revocation
+    /// commits between them.
+    func admit(_ requirements: [FieldAuthority], for principal: Principal) throws -> String {
+        try boundary.withLock {
+            let held: Set<String>?
+            do { held = try currentCapabilities(of: principal) } catch {
+                throw DomainError.failed("The grant store is unavailable.")
+            }
+            for requirement in requirements {
+                try check(requirement, held: held, for: principal)
+            }
+            guard case .grant(let id) = principal else { return "" }
+            if let scope = scopes[id] { return scope }
+            let scope = Self.drawScope()
+            scopes[id] = scope
+            return scope
+        }
+    }
+
+    /// 32 random lowercase hexadecimal digits from the system generator. The
+    /// scope derives from nothing about the grant, so it names no grant across
+    /// runs and confers no authority.
+    private static func drawScope() -> String {
+        var generator = SystemRandomNumberGenerator()
+        return (0..<2).map { _ in
+            let text = String(generator.next() as UInt64, radix: 16)
+            return String(repeating: "0", count: 16 - text.count) + text
+        }.joined()
+    }
+
+    /// Called inside the boundary.
     private func check(
         _ requirement: FieldAuthority, held: Set<String>?, for principal: Principal
     ) throws {
@@ -319,7 +367,7 @@ final class Authority: Sendable {
         case .requestStatus:
             if case .requester = principal {
                 let statusOnly: Bool
-                do { statusOnly = try admits(principal) } catch {
+                do { statusOnly = try currentlyAdmits(principal) } catch {
                     throw DomainError.failed("The grant store is unavailable.")
                 }
                 guard statusOnly else { throw DomainError.capabilityDenied(nil) }

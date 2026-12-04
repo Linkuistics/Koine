@@ -525,8 +525,8 @@ that ships a set tests its own descriptions, and a client that needs the set rea
 
 #### Grant-bound lifetimes
 
-**Extension — designed for framework minor 2 in Koine 0.9.0. This tree does
-not serve it yet.** A provider can own an interaction that outlives one
+**Extension — implemented in framework minor 2, for Koine 0.9.0.** A provider
+can own an interaction that outlives one
 request, such as a hold of the input provider. Such a provider must end the
 interaction when the user revokes the grant that started it. A provider of
 minor 1 cannot do that, because a request carries no grant and the host tells
@@ -550,11 +550,19 @@ commit. So each request that the boundary admitted before the commit has the
 scope that the notice carries. A draw outside the boundary could follow the
 read of a revocation, and then no notice would name the scope.
 
+Each successful admission check of a grant draws its scope, or finds the scope
+of an earlier check: mutation preflight, dispatch admission and read
+authorisation. A refused check draws nothing. The revocation removes the scope
+in the critical section of its commit, so a repeated revocation of the same
+grant makes no second call.
+
 After the authority boundary commits a revocation, the host calls
 `grantEnded(_:)` once on each started provider, with the scope of that grant.
 The call follows the commit, so no action of that grant can start after it. The
 host makes no call for a grant that had no admission in the run, because no
-provider holds its scope.
+provider holds its scope. The revocation action waits for each call, one
+provider after another, and then it answers. Each call is outstanding work of
+its provider, so an orderly stop waits for it too.
 
 An action that dispatch admitted before the commit can still be in flight, and
 [mutation preflight and revocation](#mutation-preflight-and-revocation) lets
@@ -567,8 +575,17 @@ The feature is `grant-bound-lifetimes-v1`, and the loader maps it to minimum
 minor 2. A provider that relies on the notice declares it in its manifest and
 its descriptor. A host without the feature refuses that provider before load.
 A provider of minor 1 runs on a host of minor 2 unchanged, because the default
-of `grantEnded(_:)` serves it. Before release, independent old and new binary
-pairs prove both directions, as they do for `additional-capabilities-v1`.
+of `grantEnded(_:)` serves it. The independent old and new binary pairs of the
+[compatibility record](../verification/binary-compatibility.md#framework-minor-2-grant-bound-lifetimes)
+prove both directions, as they do for `additional-capabilities-v1`.
+
+Minor 2 adds a requirement to `Provider`. So each provider compiled against
+minor 2 binds the descriptor of that requirement, whatever minimum minor its
+manifest declares. The dynamic loader of a host of minor 1 refuses such a
+binary at `dlopen`, before any code of the provider runs. A provider for an
+older host is compiled against the oldest minor that it declares, as
+[the native extensions section](#native-extensions--shared-resilient-swift-framework)
+requires.
 
 The lifetime of an interaction ends in other ways too. The provider sees those
 ends itself. An orderly quit reaches it through `Provider.stop()`, as before. The

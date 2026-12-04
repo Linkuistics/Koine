@@ -8,7 +8,7 @@ import ObjectiveC
 public struct HostCompatibility: Sendable {
     /// Version 1 supports exactly this framework major.
     public static let frameworkMajor = 1
-    public static let frameworkMinor = 1
+    public static let frameworkMinor = 2
 
     public let frameworkMajor: Int
     public let frameworkMinor: Int
@@ -51,7 +51,9 @@ public enum ProviderLoader {
     public static let firstPartySelectionFeature = "first-party-selection-v1"
 
     /// The framework minor that carries each host feature a manifest can require.
-    static let featureMinimumMinors = ["additional-capabilities-v1": 1]
+    static let featureMinimumMinors = [
+        ProviderDescriptor.additionalCapabilitiesFeature: 1, ProviderDescriptor.grantBoundLifetimesFeature: 2,
+    ]
 
     static let frameworkName = "KoineProviderAPI"
     static let frameworkInstallName =

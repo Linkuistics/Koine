@@ -65,6 +65,9 @@ from_plain malformed-manifest 'del m["framework"]'
 from_plain unsupported-major 'm["framework"]["major"] = 2'
 from_plain unavailable-minor 'm["framework"]["minimumMinor"] = 99'
 from_plain missing-feature 'm["requiredFeatures"] = ["time-travel"]'
+# The feature of framework minor 2 under a minimum minor that cannot carry it.
+from_plain grant-bound-under-minor-1 \
+    'm["framework"]["minimumMinor"] = 1; m["requiredFeatures"] = ["grant-bound-lifetimes-v1"]'
 from_plain foreign-architecture "m['architectures'] = ['${OTHER_ARCH}']"
 from_plain newer-os 'm["minimumOS"] = "99.0"'
 from_plain newer-runtime 'm["minimumSwiftRuntime"] = "99.0"'
@@ -143,6 +146,12 @@ BUNDLE="$(compiled descriptor-disagrees Dd)"
 edit_manifest "${BUNDLE}" 'm["providerId"] = "somethingelse"'
 
 FIXTURE_SWIFTC="-D FIXTURE_FAILS_START" compiled failed-start Fs >/dev/null
+
+# Good: framework minor 2, relying on the notice of a grant end, so it declares
+# the minimum minor and the feature (docs/specs/machine.md, "Grant-bound lifetimes").
+BUNDLE="$(FIXTURE_GRANT_BOUND=1 FIXTURE_SWIFTC="-D FIXTURE_GRANT_BOUND" compiled grant-bound Gl)"
+edit_manifest "${BUNDLE}" \
+    "m['framework']['minimumMinor'] = 2; m['requiredFeatures'] = ['grant-bound-lifetimes-v1']"
 
 for BUNDLE in "${VARIANTS}"/*/*.koineprovider; do "${HERE}/seal.sh" "${BUNDLE}"; done
 

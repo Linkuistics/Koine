@@ -3,12 +3,14 @@ import Testing
 @testable import InputProviderLogic
 
 /// The lifecycle of an interaction that lasts across requests: its reference, its inactivity bound, the rule of the
-/// front app and the kept ends. The contract is "The hold reference", "The inactivity bound" and "How Koine ends a
-/// hold" in docs/specs/app-input.md. Nothing here posts an event or reads the system.
+/// front app, the grant scopes and the kept ends. The contract is "The hold reference", "The inactivity bound", "How
+/// Koine ends a hold" and "The grant binding" in docs/specs/app-input.md. Nothing here posts an event or reads the
+/// system.
 struct InteractionLifecycleTests {
     static let prefix = "koine://input/hold/"
     static let run = "0123456789abcdef0123456789abcdef"
     static let other = "fedcba9876543210fedcba9876543210"
+    static let scope = "00112233445566778899aabbccddeeff"
 
     func ledger() -> InteractionLedger<String> { InteractionLedger(prefix: Self.prefix, run: Self.run) }
 
@@ -57,14 +59,14 @@ struct InteractionLifecycleTests {
         #expect(ledger.lookup("koine://input/hold/x/1").isMalformed)
         #expect(ledger.lookup("koine://input/hold/\(Self.other)/1").isEarlierRun)
         #expect(ledger.lookup("koine://input/hold/\(Self.run)/1").isUnknown)
-        let first = ledger.open("first", targetPid: 900, frontPid: 900, now: .zero)
+        let first = ledger.open("first", targetPid: 900, frontPid: 900, scope: Self.scope, now: .zero)
         #expect(first == "koine://input/hold/\(Self.run)/1")
         #expect(ledger.lookup(first).openInteraction?.interaction == "first")
         #expect(ledger.lookup("koine://input/hold/\(Self.run)/2").isUnknown)
         ledger.end(InteractionEnd(reason: .confirmed, cleanup: .sent))
         #expect(ledger.current == nil)
         #expect(ledger.lookup(first).endedWith == InteractionEnd(reason: .confirmed, cleanup: .sent))
-        let second = ledger.open("second", targetPid: 900, frontPid: nil, now: .zero)
+        let second = ledger.open("second", targetPid: 900, frontPid: nil, scope: Self.scope, now: .zero)
         #expect(second == "koine://input/hold/\(Self.run)/2")
     }
 
@@ -73,7 +75,7 @@ struct InteractionLifecycleTests {
         var ledger = ledger()
         var references: [String] = []
         for _ in 0..<257 {
-            references.append(ledger.open("hold", targetPid: 900, frontPid: nil, now: .zero))
+            references.append(ledger.open("hold", targetPid: 900, frontPid: nil, scope: Self.scope, now: .zero))
             ledger.end(InteractionEnd(reason: .cancelled, cleanup: .sent))
         }
         #expect(ledger.lookup(references[0]).isUnknown)
@@ -86,7 +88,7 @@ struct InteractionLifecycleTests {
     /// The bound is 10 seconds after the open or the last renewal. The deadline itself has passed.
     @Test func theBoundPassesAtTheDeadline() {
         var ledger = ledger()
-        _ = ledger.open("hold", targetPid: 900, frontPid: nil, now: .seconds(5))
+        _ = ledger.open("hold", targetPid: 900, frontPid: nil, scope: Self.scope, now: .seconds(5))
         #expect(ledger.current?.deadline == .seconds(15))
         #expect(!ledger.expired(at: .seconds(15) - .nanoseconds(1)))
         #expect(ledger.expired(at: .seconds(15)))
@@ -107,7 +109,7 @@ struct InteractionLifecycleTests {
     /// The front case applies only after the target has been in front.
     @Test func aChangeOfTheFrontAppEndsOnlyAfterTheTargetWasInFront() {
         var ledger = ledger()
-        _ = ledger.open("hold", targetPid: 900, frontPid: 500, now: .zero)
+        _ = ledger.open("hold", targetPid: 900, frontPid: 500, scope: Self.scope, now: .zero)
         #expect(ledger.current?.targetHasBeenFront == false)
         let ends1 = ledger.frontApp(500)
         #expect(!ends1, "the target was never in front")
@@ -122,9 +124,52 @@ struct InteractionLifecycleTests {
         #expect(ends5)
     }
 
+    // MARK: The grant scopes
+
+    /// A notice for the scope of the open interaction ends it. The ledger keeps the scope for the run, whether or not
+    /// an interaction had it.
+    @Test func aNoticeEndsOnlyTheInteractionOfItsScopeAndKeepsTheScope() {
+        var ledger = ledger()
+        _ = ledger.open("hold", targetPid: 900, frontPid: nil, scope: Self.scope, now: .zero)
+        #expect(ledger.current?.scope == Self.scope)
+        let other = ledger.grantEnded(Self.other)
+        #expect(!other, "another scope leaves the interaction open")
+        #expect(ledger.hasEnded(scope: Self.other))
+        #expect(!ledger.hasEnded(scope: Self.scope))
+        let own = ledger.grantEnded(Self.scope)
+        #expect(own)
+        #expect(ledger.hasEnded(scope: Self.scope))
+        ledger.end(InteractionEnd(reason: .grantRevoked, cleanup: .sent))
+        let again = ledger.grantEnded(Self.scope)
+        #expect(!again, "no interaction is open")
+        #expect(ledger.hasEnded(scope: Self.scope))
+    }
+
+    /// An empty scope names no grant. A notice with it keeps nothing, and it never counts as ended.
+    @Test func anEmptyScopeNamesNoGrant() {
+        var ledger = ledger()
+        _ = ledger.open("hold", targetPid: 900, frontPid: nil, scope: "", now: .zero)
+        let ends = ledger.grantEnded("")
+        #expect(!ends)
+        #expect(!ledger.hasEnded(scope: ""))
+        #expect(ledger.current != nil)
+    }
+
+    /// An interaction that ended before it opened takes the next serial and keeps its end. It opens nothing.
+    @Test func aRecordedEndTakesTheNextSerial() {
+        var ledger = ledger()
+        let end = InteractionEnd(reason: .grantRevoked, cleanup: .sent)
+        let recorded = ledger.record(end)
+        #expect(recorded == "koine://input/hold/\(Self.run)/1")
+        #expect(ledger.current == nil)
+        #expect(ledger.lookup(recorded).endedWith == end)
+        let next = ledger.open("hold", targetPid: 900, frontPid: nil, scope: Self.scope, now: .zero)
+        #expect(next == "koine://input/hold/\(Self.run)/2")
+    }
+
     @Test func aTargetInFrontAtTheOpenHasBeenInFront() {
         var ledger = ledger()
-        _ = ledger.open("hold", targetPid: 900, frontPid: 900, now: .zero)
+        _ = ledger.open("hold", targetPid: 900, frontPid: 900, scope: Self.scope, now: .zero)
         #expect(ledger.current?.targetHasBeenFront == true)
         let ends6 = ledger.frontApp(501)
         #expect(ends6)

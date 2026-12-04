@@ -84,6 +84,22 @@ actor ProviderLifecycle {
         return result
     }
 
+    /// The grant of this scope ended (docs/specs/machine.md, "Grant-bound
+    /// lifetimes"). A provider that is not running owns no interaction, so it
+    /// learns nothing. The call is outstanding work, so stop waits for it.
+    func grantEnded(_ scope: String) async {
+        guard case .started = state else { return }
+        let provider = provider
+        let id = UUID()
+        let task = Task<ResolutionResult, Never> {
+            await provider.grantEnded(scope)
+            return .success(.null)
+        }
+        outstanding[id] = task
+        _ = await task.value
+        outstanding[id] = nil
+    }
+
     private func serialized(_ operation: @escaping @Sendable () async -> Void) async {
         let previous = transition
         let next = Task {

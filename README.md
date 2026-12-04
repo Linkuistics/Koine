@@ -455,13 +455,29 @@ A manifest requires every field (`Fixtures/FixtureProvider/manifest.json` is an
 example): `providerId`, `graphQLPrefix`, `version`, `schemaVersion`,
 `architectures`, `minimumOS`, `minimumSwiftRuntime`, `framework` (`major`,
 `minimumMinor`), `requiredFeatures`, `principalClass` and `library`. The host
-states what it supplies. It supplies framework 1.1 (`HostCompatibility`, which a
+states what it supplies. It supplies framework 1.2 (`HostCompatibility`, which a
 test holds equal to `ProviderAPI/Info.plist`) and its feature set
-(`koineHostFeatures`). The set holds `additional-capabilities-v1`, which the
-additional read or control requirements of a field need (docs/specs/machine.md,
-"Additional capability requirements"). It also holds `first-party-selection-v1`.
-Every newly published update of a shipped identity declares that feature, so an
-earlier host refuses the update before `dlopen`.
+(`koineHostFeatures`).
+
+The set holds `additional-capabilities-v1`, which the additional read or control
+requirements of a field need (docs/specs/machine.md, "Additional capability
+requirements"). It holds `grant-bound-lifetimes-v1`, which framework minor 2
+carries (docs/specs/machine.md, "Grant-bound lifetimes"). It also holds
+`first-party-selection-v1`. Every newly published update of a shipped identity
+declares that feature, so an earlier host refuses the update before `dlopen`.
+The disclosure features complete the set: `workspace-native-disclosures-v1`,
+`desktop-disclosures-v1`, `desktop-disclosures-v2` and `input-disclosures-v1`.
+
+Framework minor 2 adds two members. `ResolutionRequest.grantScope` is an opaque,
+random scope for the grant that admitted the request. It is empty for a
+principal without a grant. After the authority boundary commits a revocation,
+the host calls `Provider.grantEnded(_:)` once on each started provider, with the
+scope of that grant. Its default does nothing, so a provider of minor 1 runs
+unchanged.
+
+A provider that relies on the call declares
+`grant-bound-lifetimes-v1` and minimum minor 2. The input provider does, and it
+ends the open hold of that grant as a cancel.
 
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
@@ -669,9 +685,11 @@ and it adds no API.
 
 `later/` holds later revisions of the fixture from the source of the newer tree.
 Each is compiled against the framework of a named revision. `FIXTURE_ADDITIONAL`
-(`Fixtures/FixtureProvider/build.sh`) is the one that uses the
-additional-capabilities feature. `CONFIGURATION=release task compat` does the
-same in release.
+(`Fixtures/FixtureProvider/build.sh`) builds the revisions that use the
+additional-capabilities feature. `FIXTURE_GRANT_BOUND` builds the revisions that
+rely on the notice of a grant end. One revision is compiled against the
+framework 1.1 of the released Koine 0.7.0. `CONFIGURATION=release task compat`
+does the same in release.
 
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 
@@ -699,8 +717,12 @@ A conformance
 compiled against a newer minor records the defaults of the requirements that the
 minor added. The dynamic loader of an older host then refuses it. Framework 1.1
 adds no protocol requirement. So a provider compiled against 1.1 that uses
-nothing new still runs on a 1.0 host. The pairs prove that, and it is a fact
-about this minor.
+nothing new still runs on a 1.0 host.
+
+Framework 1.2 adds
+`Provider.grantEnded(_:)`. So the dynamic loader of a 1.0 or 1.1 host refuses
+each provider compiled against 1.2, whatever minimum minor its manifest
+declares. The pairs prove both facts.
 
 <!-- tc: pending because this document has hundreds of findings; a section converts when an edit touches it -->
 

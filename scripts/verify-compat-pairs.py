@@ -56,6 +56,7 @@ BASE_GREETING = "hello from the fixture provider"
 REVISION_2_GREETING = "hello from the fixture provider, revision 2"
 ADDITIONAL_GREETING = "hello from the fixture provider, revision 2, using additional capabilities"
 FEATURE = "additional-capabilities-v1"
+GRANT_BOUND = "grant-bound-lifetimes-v1"
 
 ITEMS = "{ fixtureItems { ref name note tags detail { size } } }"
 CALLS = "{ fixtureCalls { resolver count } }"
@@ -188,11 +189,12 @@ def wait_for(predicate, seconds=10):
     return False
 
 
-def working_pair(name, plugin_root, plugin, host_revision, greeting, version, extra=None):
+def working_pair(name, plugin_root, plugin, host_revision, greeting, version, extra=None, after_stop=None):
     """A pair that must load and work: every check the native binary seam names.
 
     `extra(host, case)` adds the checks one pair alone can make, after the shared ones
-    that read the fixture's items, and before the ones that stop the host."""
+    that read the fixture's items, and before the ones that stop the host.
+    `after_stop(case)` adds the checks of what the provider did at the orderly stop."""
     case = Case(name, plugin, host_revision)
     host = Host(host_revision, plugin_root)
     try:
@@ -301,10 +303,87 @@ def working_pair(name, plugin_root, plugin, host_revision, greeting, version, ex
             and held.get("value", (None,))[0] == 200 and held["value"][1].get("errors"),
             {"arrived": arrived, "exit": code, "host": stopped, "caller": held.get("value")},
         )
+        if after_stop:
+            after_stop(case)
     finally:
         if host is not None:
             host.stop()
     return case
+
+
+def grant_ends_pair(plugin_root):
+    """The provider relying on grant-bound-lifetimes-v1, in the newer host."""
+    ends = GrantEnds()
+    return working_pair(
+        f"{GRANT_BOUND}: the provider relying on it, newer host", plugin_root,
+        "fixture relying on grant ends (built against 1.2, declares 1.2 and the feature)", "newer",
+        BASE_GREETING, "1.2.0", extra=ends.during, after_stop=ends.after,
+    )
+
+
+class GrantEnds:
+    """What only a host that serves grant-bound-lifetimes-v1 can show of a provider relying on it: the scope of each
+    request, the notice after a revocation, and the orderly stop after the notice. The fixture appends each lifecycle
+    call of the host to a file outside the host's directory, so the file outlives the host."""
+
+    def __init__(self):
+        handle, self.log = tempfile.mkstemp(prefix="koine-compat-lifecycle-")
+        os.close(handle)
+        self.revoked_scope = None
+
+    def lines(self):
+        with open(self.log) as file:
+            return file.read().split("\n")[:-1]
+
+    def during(self, host, case):
+        def grant(label, capabilities):
+            created = host.data_of(
+                'mutation($l: String!, $c: [String!]!) { koineCreateGrant(input: { clientLabel: $l, capabilities: $c })'
+                " { credential grant { grantId } } }",
+                {"l": label, "c": capabilities},
+            )["koineCreateGrant"]
+            return created["credential"], created["grant"]["grantId"]
+
+        def scope(bearer):
+            status, reply = host.post("{ fixtureGrantScope }", bearer=bearer)
+            return reply["data"]["fixtureGrantScope"] if status == 200 and not reply.get("errors") else (status, reply)
+
+        revoked, revoked_id = grant("revoked", ["fixture:read", "fixture:control"])
+        kept, _ = grant("kept", ["fixture:read"])
+        status, reply = host.post(
+            "mutation($p: String!) { fixtureRecordLifecycle(path: $p) }", {"p": self.log}, bearer=revoked)
+        case.check("the provider records its lifecycle calls", status == 200 and not reply.get("errors"), reply)
+        first, again, other = scope(revoked), scope(revoked), scope(kept)
+        self.revoked_scope = first
+        case.check(
+            "each request carries the scope of its grant: one random scope for each grant, 32 lowercase hexadecimal"
+            " digits, no part of the grant identifier, and another for another grant",
+            isinstance(first, str) and first == again and first != other and len(first) == 32
+            and all(c in "0123456789abcdef" for c in first) and revoked_id.replace("-", "") not in first
+            and first not in revoked_id.replace("-", ""),
+            {"revoked": first, "again": again, "kept": other},
+        )
+        revocation = host.data_of('mutation($id: ID!) { koineRevokeGrant(grantId: $id) { state } }', {"id": revoked_id})
+        case.check(
+            "after the revocation commits, the provider receives grantEnded once with the scope of that grant",
+            revocation["koineRevokeGrant"]["state"] == "REVOKED" and self.lines() == [f"grantEnded {first}"],
+            {"revocation": revocation, "lifecycle": self.lines()},
+        )
+        status, reply = host.post("{ fixtureEndedScopes }", bearer=kept)
+        case.check(
+            "the provider keeps the ended scope, and a request of another grant reads it",
+            status == 200 and reply["data"]["fixtureEndedScopes"] == [first], reply,
+        )
+        status, _ = host.post("{ fixtureGrantScope }", bearer=revoked)
+        case.check("the revoked grant makes no later request", status == 401, status)
+
+    def after(self, case):
+        lines = self.lines()
+        os.remove(self.log)
+        case.check(
+            "the orderly stop reaches the provider after the notice",
+            lines == [f"grantEnded {self.revoked_scope}", "stop"], lines,
+        )
 
 
 def enforce_additional(host, case):
@@ -1298,7 +1377,8 @@ def main():
         subjects[f"{revision} fixture"] = os.path.join(fixture[revision], "Fixture.koineprovider", "libFixtureProvider.dylib")
     later_names = [
         "revision2", "revision2-built-against-newer", "additional", "additional-feature-only",
-        "additional-undeclared", "additional-manifest-omits",
+        "additional-undeclared", "additional-manifest-omits", "additional-built-against-1.1", "grant-bound",
+        "grant-bound-feature-only",
     ]
     for name in later_names:
         subjects[f"later {name}"] = os.path.join(later(name), "Fixture.koineprovider", "libFixtureProvider.dylib")
@@ -1377,18 +1457,30 @@ def main():
                      "baseline", REVISION_2_GREETING, "1.1.0"),
         working_pair("control: newer plugin, newer host", later("revision2"), "fixture revision 2 (built against 1.0)",
                      "newer", REVISION_2_GREETING, "1.1.0"),
-        # This minor adds no requirement to a protocol, so a plugin compiled against it
-        # that uses nothing it added needs nothing of it: the old host runs it.
-        working_pair("built against 1.1 and declaring 1.0, old host", later("revision2-built-against-newer"),
-                     "fixture revision 2 (built against 1.1, declares 1.0)", "baseline", REVISION_2_GREETING, "1.1.0"),
-        working_pair("control: built against 1.1 and declaring 1.0, newer host", later("revision2-built-against-newer"),
-                     "fixture revision 2 (built against 1.1, declares 1.0)", "newer", REVISION_2_GREETING, "1.1.0"),
+        # Minor 2 adds a requirement to a protocol with a default. A plugin compiled against it records that default,
+        # so it needs 1.2 whatever its manifest declares: the old host's dynamic loader refuses it, before any of its
+        # code runs. That is why a plugin is compiled against the oldest minor it declares.
+        refusal("built against 1.2 and declaring 1.0, old host: the dynamic loader refuses it",
+                later("revision2-built-against-newer"), "fixture revision 2 (built against 1.2, declares 1.0)",
+                "baseline", "REJECTED", "The dynamic loader refused"),
+        working_pair("control: built against 1.2 and declaring 1.0, newer host", later("revision2-built-against-newer"),
+                     "fixture revision 2 (built against 1.2, declares 1.0)", "newer", REVISION_2_GREETING, "1.1.0"),
+        # A provider of minor 1, compiled against the released framework 1.1, runs unchanged in the newer host: the
+        # default of grantEnded(_:) serves it. Its control is the released 0.7.0 host it was built for.
+        working_pair("a provider of minor 1 built against the released framework 1.1, newer host",
+                     later("additional-built-against-1.1"),
+                     "fixture revision 2 using additional capabilities (built against 1.1 of Koine 0.7.0, declares 1.1)",
+                     "newer", ADDITIONAL_GREETING, "1.1.0", extra=enforce_additional),
+        working_pair("control: the same provider of minor 1, released Koine 0.7.0 host",
+                     later("additional-built-against-1.1"),
+                     "fixture revision 2 using additional capabilities (built against 1.1 of Koine 0.7.0, declares 1.1)",
+                     RELEASED_070, ADDITIONAL_GREETING, "1.1.0", extra=enforce_additional),
         # The feature, working: the whole set is required, and the baseline error is untouched.
         working_pair("additional-capabilities-v1: the provider using it, newer host", later("additional"),
-                     "fixture revision 2 using additional capabilities (built against 1.1, declares 1.1 and the feature)",
+                     "fixture revision 2 using additional capabilities (built against 1.2, declares 1.1 and the feature)",
                      "newer", ADDITIONAL_GREETING, "1.1.0", extra=enforce_additional),
         refusal("additional-capabilities-v1: the provider using it, released host", later("additional"),
-                "fixture revision 2 using additional capabilities (built against 1.1, declares 1.1 and the feature)",
+                "fixture revision 2 using additional capabilities (built against 1.2, declares 1.1 and the feature)",
                 "baseline", "INCOMPATIBLE", "requires provider framework 1.1 or later; this Koine supplies 1.0"),
         refusal("additional-capabilities-v1: refused by the feature alone, released host", later("additional-feature-only"),
                 "the same provider declaring minimum minor 0 and the feature", "baseline",
@@ -1397,6 +1489,20 @@ def main():
         refusal("additional-capabilities-v1: the feature under minimum minor 0 is an inconsistent manifest, newer host",
                 later("additional-feature-only"), "the same provider declaring minimum minor 0 and the feature", "newer",
                 "REJECTED", f"requires {FEATURE} but declares framework minimum minor 0"),
+        # grant-bound-lifetimes-v1, working, and refused before load by each host of an earlier minor.
+        grant_ends_pair(later("grant-bound")),
+        refusal(f"{GRANT_BOUND}: the provider relying on it, released Koine 0.7.0 host (framework 1.1)",
+                later("grant-bound"), "fixture relying on grant ends (built against 1.2, declares 1.2 and the feature)",
+                RELEASED_070, "INCOMPATIBLE", "requires provider framework 1.2 or later; this Koine supplies 1.1"),
+        refusal(f"{GRANT_BOUND}: the provider relying on it, released baseline host (framework 1.0)",
+                later("grant-bound"), "fixture relying on grant ends (built against 1.2, declares 1.2 and the feature)",
+                "baseline", "INCOMPATIBLE", "requires provider framework 1.2 or later; this Koine supplies 1.0"),
+        refusal(f"{GRANT_BOUND}: refused by the feature alone, released Koine 0.7.0 host",
+                later("grant-bound-feature-only"), "the same provider declaring minimum minor 1 and the feature",
+                RELEASED_070, "INCOMPATIBLE", f"requires host features this Koine lacks: {GRANT_BOUND}"),
+        refusal(f"{GRANT_BOUND}: the feature under minimum minor 1 is an inconsistent manifest, newer host",
+                later("grant-bound-feature-only"), "the same provider declaring minimum minor 1 and the feature",
+                "newer", "REJECTED", f"requires {GRANT_BOUND} but declares framework minimum minor 1; the feature needs 1.2"),
         refused_after_loading("undeclared use is refused, newer host", later("additional-undeclared"),
                 "the same source with neither the manifest nor the descriptor declaring the feature", "newer",
                 "REJECTED", f"does not declare {FEATURE}"),

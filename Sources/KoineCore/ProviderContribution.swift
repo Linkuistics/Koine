@@ -149,7 +149,7 @@ struct ProviderContribution: Sendable {
                 }
                 let request = ResolutionRequest(
                     requestId: input.requestId, resolverId: resolverId, arguments: arguments,
-                    parent: (input.parent as? ProviderObject)?.value
+                    parent: (input.parent as? ProviderObject)?.value, grantScope: input.grantScope
                 )
                 switch await lifecycle.resolve(request) {
                 case .success(let value):

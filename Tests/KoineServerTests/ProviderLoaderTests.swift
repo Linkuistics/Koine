@@ -126,6 +126,10 @@ import Testing
         Refusal(variant: "unsupported-major", state: "INCOMPATIBLE", diagnostic: "framework major 2"),
         Refusal(variant: "unavailable-minor", state: "INCOMPATIBLE", diagnostic: "1.99 or later"),
         Refusal(variant: "missing-feature", state: "INCOMPATIBLE", diagnostic: "time-travel"),
+        Refusal(
+            variant: "grant-bound-under-minor-1", state: "REJECTED",
+            diagnostic: "requires grant-bound-lifetimes-v1 but declares framework minimum minor 1; the feature needs 1.2"
+        ),
         Refusal(variant: "foreign-architecture", state: "INCOMPATIBLE", diagnostic: "is built for"),
         Refusal(variant: "newer-os", state: "INCOMPATIBLE", diagnostic: "requires macOS 99.0"),
         Refusal(variant: "newer-runtime", state: "INCOMPATIBLE", diagnostic: "Swift runtime 99.0"),

@@ -1,0 +1,11 @@
+extend type Query {
+  "fixture:read. The grant scope that the host passed with this request."
+  fixtureGrantScope: String!
+  "fixture:read. Each grant scope that the host reported as ended, in the order of the calls."
+  fixtureEndedScopes: [String!]!
+}
+
+extend type Mutation {
+  "fixture:control. Appends each later lifecycle call of the host to the file at this path, one line each: grantEnded and the scope, or stop."
+  fixtureRecordLifecycle(path: String!): Boolean!
+}

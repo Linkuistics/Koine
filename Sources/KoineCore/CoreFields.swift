@@ -12,6 +12,10 @@ struct CoreFields: Sendable {
     let osPermissions: OSPermissionSource
     /// The read and control capabilities of every active provider.
     var providerCapabilities: [String] = []
+    /// Tells each started provider that the grant of this scope ended. The
+    /// revocation calls it after its commit (docs/specs/machine.md, "Grant-bound
+    /// lifetimes").
+    var grantEnded: @Sendable (String) async -> Void = { _ in }
 
     typealias Object = [String: any Sendable]
 
@@ -66,7 +70,7 @@ struct CoreFields: Sendable {
             "Mutation.koineRevokeGrant": FieldRegistration(
                 authority: .capability(CoreCapability.manage)
             ) { input in
-                try revokeGrant(id: input.arguments["grantId"].string ?? "")
+                try await revokeGrant(id: input.arguments["grantId"].string ?? "")
             },
         ]
         // Output fields read their parent object. Their authority is that of
@@ -193,14 +197,17 @@ struct CoreFields: Sendable {
     }
 
     /// Revocation goes through the authority boundary, never straight to the
-    /// store, so it is ordered against every action admission.
-    private func revokeGrant(id: String) throws -> Object {
-        let revoked: GrantRecord?
+    /// store, so it is ordered against every action admission. After the commit,
+    /// each started provider learns the scope of the grant, once, and only when
+    /// the grant had an admission in this run.
+    private func revokeGrant(id: String) async throws -> Object {
+        let revoked: (grant: GrantRecord?, scope: String?)
         do { revoked = try authority.revoke(grantId: id) } catch {
             throw DomainError.failed("The revocation could not be stored.")
         }
-        guard let revoked else { throw DomainError.unavailable("No grant has this ID.") }
-        return object(revoked)
+        guard let grant = revoked.grant else { throw DomainError.unavailable("No grant has this ID.") }
+        if let scope = revoked.scope { await grantEnded(scope) }
+        return object(grant)
     }
 
     private func readStore<T>(_ body: () throws -> T) throws -> T {

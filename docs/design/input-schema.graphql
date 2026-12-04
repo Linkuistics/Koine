@@ -9,9 +9,9 @@
 # that started it, and when Koine stops in order. A later call on an ended hold reports the end and its reason.
 # Every refusal that sends nothing is an outcome of a control receipt, because a provider error carries no reason.
 # A stale target raises unavailable. An unknown key fails GraphQL validation, because InputKey is an enum.
-# The contract is docs/specs/app-input.md. This tree's bundle requires additional-capabilities-v1 and input-disclosures-v1.
-# The revocation end adds grant-bound-lifetimes-v1 before the release. The released 0.7.0 and 0.8.0 hosts lack
-# input-disclosures-v1, so they refuse this bundle before load.
+# The contract is docs/specs/app-input.md. This tree's bundle needs provider framework minor 2, and it requires
+# additional-capabilities-v1, grant-bound-lifetimes-v1 and input-disclosures-v1. The released 0.7.0 and 0.8.0 hosts
+# supply framework minor 1 and lack both newer features, so they refuse this bundle before load.
 # task design:app-input-check validates this file alone, composed with the core, and composed with desktop 1.0.2 and workspace 1.0.2.
 
 "UTC instant with exactly six fractional second digits, captured from the process start time."

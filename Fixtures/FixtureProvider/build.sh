@@ -58,6 +58,10 @@ if [ -n "${FIXTURE_ADDITIONAL:-}" ]; then
     printf '\n' >>"${WORK}/schema.graphql"
     tagged additional.graphql >>"${WORK}/schema.graphql"
 fi
+if [ -n "${FIXTURE_GRANT_BOUND:-}" ]; then
+    printf '\n' >>"${WORK}/schema.graphql"
+    tagged grant-bound.graphql >>"${WORK}/schema.graphql"
+fi
 if [ -n "${FIXTURE_EXTRA_SDL:-}" ]; then
     printf '\n' >>"${WORK}/schema.graphql"
     cat "${FIXTURE_EXTRA_SDL}" >>"${WORK}/schema.graphql"

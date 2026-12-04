@@ -51,10 +51,15 @@ final class InputProviderFactory: NSObject, ProviderFactory {
             ("InputHoldEnd.cleanup", "parent.cleanup"),
         ].map { ProviderFieldRegistration(coordinate: $0.0, resolverId: $0.1, authority: .control) }
         // A host without input-disclosures-v1 states a narrower input:control, so it refuses this release before
-        // load (docs/adr/native-workspace-requires-disclosure-capable-host.md).
+        // load (docs/adr/native-workspace-requires-disclosure-capable-host.md). A host without
+        // grant-bound-lifetimes-v1 never reports a revocation, so it refuses this release before load too
+        // (docs/specs/machine.md, "Grant-bound lifetimes").
         return ProviderDescriptor(
             providerId: "input", graphQLPrefix: "Input", schemaSDL: inputSchemaSDL, fields: fields,
-            requiredFeatures: [ProviderDescriptor.additionalCapabilitiesFeature, inputDisclosuresFeature]
+            requiredFeatures: [
+                ProviderDescriptor.additionalCapabilitiesFeature, ProviderDescriptor.grantBoundLifetimesFeature,
+                inputDisclosuresFeature,
+            ]
         )
     }
 
@@ -79,6 +84,12 @@ final class InputProvider: Provider, Sendable {
         await MainActor.run { holds.stop() }
     }
 
+    /// The host calls this after it commits the revocation of a grant. It ends the open hold of that grant as a
+    /// cancel, and later Starts of that grant open no hold (docs/specs/app-input.md, "The grant binding").
+    func grantEnded(_ grantScope: String) async {
+        await MainActor.run { holds.grantEnded(grantScope) }
+    }
+
     func resolve(_ request: ResolutionRequest) async -> ResolutionResult {
         let prefix = "parent."
         if request.resolverId.hasPrefix(prefix) {
@@ -96,7 +107,7 @@ final class InputProvider: Provider, Sendable {
                 request.arguments["target"], key: request.arguments["key"], modifiers: request.arguments["modifiers"]
             )
         case "switchSpace": return await switchSpace(request.arguments["number"])
-        case "startHold": return await startHold(request.arguments)
+        case "startHold": return await startHold(request.arguments, scope: request.grantScope)
         case "stepHold":
             guard let chord = Self.chord(request.arguments["chord"]) else {
                 return failed("The argument is not a chord, so Koine sent nothing.")
@@ -241,7 +252,7 @@ final class InputProvider: Provider, Sendable {
     // MARK: Holds
 
     /// `inputStartHold`. The steps and their order are `Holds.start`, in one turn of the main actor with the posts.
-    private func startHold(_ arguments: [String: ProviderValue]) async -> ResolutionResult {
+    private func startHold(_ arguments: [String: ProviderValue], scope: String) async -> ResolutionResult {
         guard let modifiers = Self.modifiers(arguments["modifiers"]) else {
             return failed("The argument is not a list of modifiers, so Koine sent nothing.")
         }
@@ -256,7 +267,10 @@ final class InputProvider: Provider, Sendable {
         guard case .reference(let uri)? = arguments["target"] else { return unavailable(Keystroke.malformed) }
         let koine = Self.koine
         let result = await MainActor.run {
-            holds.start(target: uri, modifiers: modifiers, opening: opening, cancel: cancel, route: route, koine: koine)
+            holds.start(
+                target: uri, modifiers: modifiers, opening: opening, cancel: cancel, route: route, scope: scope,
+                koine: koine
+            )
         }
         return receipt(result)
     }

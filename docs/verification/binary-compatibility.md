@@ -29,8 +29,9 @@ runs the scripts of that tree as `task test` does.
 | Tree | Framework | What it builds |
 |---|---|---|
 | `baseline` | 1.0. It is the **released** revision, tag `v0.1.0`, or the revision that `KOINE_BASELINE_REVISION` names. `scripts/build-baseline-host.sh` extracts it from the repository. It is never this tree with edits. | The `KoineCompatibilityHost` of that release, its staged framework, its fixture, its loader variants and its sealed desktop provider. |
-| `newer` | 1.1. It is this working tree, which serves `additional-capabilities-v1`. | The same items from these sources, and the `KoineConformance` tool. |
+| `newer` | 1.2. It is this working tree, which serves `additional-capabilities-v1` and `grant-bound-lifetimes-v1`. | The same items from these sources, and the `KoineConformance` tool. |
 | `later` | — | Later revisions of the fixture from the source of the newer tree. Each is compiled against the framework that its name states, as the next table shows. |
+| `released-0.7.0` | 1.1. It is the released Koine 0.7.0, tag `v0.7.0`. `scripts/build-retained-workspace.sh` (`task compat:released-0.7.0`) extracts it. It is never this tree with edits. | The host and the framework of that release, and its sealed providers. The framework is the plugin SDK of one `later` fixture, and the host is the old host of minor 1. |
 | `workspace-1.0.0` | 1.1. It is the pinned revision of [the retained workspace 1.0.0 bundle](retained-workspace-baseline.md). `scripts/build-retained-workspace.sh` (`task compat:workspace-baseline`) extracts it. It is never this tree with edits. | The host, the framework and the fixtures of that revision, and its sealed desktop and workspace providers, which it keeps apart in `bundled/`. |
 
 The workspace provider has pairs of its own, built beside these. This tree's
@@ -44,15 +45,24 @@ The `later` fixtures come from one source, with compile flags and manifest edits
 | Case | Compiled against | Manifest | Descriptor |
 |---|---|---|---|
 | `revision2` | 1.0 | minor 0, no feature | no feature |
-| `revision2-built-against-newer` | 1.1 | minor 0, no feature | no feature |
-| `additional` | 1.1, uses `additionalRequirements` | minor 1, the feature | the feature |
-| `additional-feature-only` | 1.1, as `additional` | minor 0, the feature | the feature |
-| `additional-undeclared` | 1.1, as `additional` | minor 1, no feature | no feature |
-| `additional-manifest-omits` | 1.1, as `additional` | minor 1, no feature | the feature |
+| `revision2-built-against-newer` | 1.2 | minor 0, no feature | no feature |
+| `additional` | 1.2, uses `additionalRequirements` | minor 1, `additional-capabilities-v1` | the feature |
+| `additional-feature-only` | 1.2, as `additional` | minor 0, `additional-capabilities-v1` | the feature |
+| `additional-undeclared` | 1.2, as `additional` | minor 1, no feature | no feature |
+| `additional-manifest-omits` | 1.2, as `additional` | minor 1, no feature | the feature |
+| `additional-built-against-1.1` | 1.1 of Koine 0.7.0, as `additional` | minor 1, `additional-capabilities-v1` | the feature |
+| `grant-bound` | 1.2, implements `grantEnded(_:)` | minor 2, `grant-bound-lifetimes-v1` | the feature |
+| `grant-bound-feature-only` | 1.2, as `grant-bound` | minor 1, `grant-bound-lifetimes-v1` | the feature |
 
 The `additional` variants also carry one field that the plain fixture lacks:
 `fixtureRenameItemChecked` (`Fixtures/FixtureProvider/additional.graphql`). It is
-a control action that also requires `fixture:read`. The build of the released
+a control action that also requires `fixture:read`.
+
+The `grant-bound` variants
+carry three fields of their own (`Fixtures/FixtureProvider/grant-bound.graphql`).
+`fixtureGrantScope` serves the scope of the request, and `fixtureEndedScopes`
+serves each scope of a grant end. `fixtureRecordLifecycle` names a file, and the
+fixture appends each later lifecycle call of the host to it. The build of the released
 tree is reusable alone. A check that needs the pre-extension host runs
 `task compat:baseline`, and it finds the host under
 `.build/compat/<configuration>/baseline/products`.
@@ -190,17 +200,73 @@ requirement to `Provider`. On 2026-09-21, the 1.0 host refused a provider
 compiled against that overlay as `REJECTED`, and no initialiser ran.
 
 That overlay is gone. The real minor 1 adds **no protocol requirement**. It adds
-a type, an initialiser beside the retained one and a feature name.
-`revision2-built-against-newer` is the source and the manifest of `revision2`,
-compiled against 1.1. It needs nothing that 1.1 added, so the released 1.0 host
-runs it as `ACTIVE`, as the table above records.
+a type, an initialiser beside the retained one and a feature name. In the run of
+2026-09-30, `revision2-built-against-newer` was the source and the manifest of
+`revision2`, compiled against 1.1. It needed nothing that 1.1 added, so the
+released 1.0 host ran it as `ACTIVE`, as the table above records.
 
-That is a fact about minor 1, and the rule still stands. The rule binds each
-release that adds a protocol requirement. Against a framework without such a
-requirement, nobody can reproduce the old overlay case. The initialiser is why a
-plugin that uses `additionalRequirements` declares a manifest minimum minor of 1.
-It calls a symbol that 1.0 lacks. The manifest states that need, and the loader
-checks it before `dlopen`.
+The initialiser is why a plugin that uses `additionalRequirements` declares a
+manifest minimum minor of 1. It calls a symbol that 1.0 lacks. The manifest
+states that need, and the loader checks it before `dlopen`.
+
+Minor 2 adds a protocol requirement, so the hazard is real again. It adds
+`grantEnded(_:)` to `Provider`, with a default. A conformance compiled against
+1.2 binds the descriptor of that requirement, whatever the manifest declares.
+`revision2-built-against-newer` is now compiled against 1.2, and the released
+1.0 host refuses it at `dlopen`, as the
+[minor 2 pairs](#framework-minor-2-grant-bound-lifetimes) record. A plugin for an
+older host is therefore compiled against the framework of that host.
+
+## Framework minor 2: grant-bound lifetimes
+
+Minor 2 adds `ResolutionRequest.grantScope`, `Provider.grantEnded(_:)` and the
+host feature `grant-bound-lifetimes-v1` (docs/specs/machine.md, "Grant-bound
+lifetimes"). The `grant-bound` fixture relies on the notice, and it declares the
+feature with minimum minor 2. The pairs show both directions. An old host
+refuses a provider that needs minor 2. The new host runs a provider of minor 1
+unchanged.
+
+| Pair | Expected result |
+|---|---|
+| `grant-bound` in the newer host | `ACTIVE`, with every check of a working pair and four more. Each request carries one random scope for its grant, which is no part of the grant identifier. After the revocation commits, the provider receives `grantEnded` once with that scope. A request of another grant reads the ended scope. The revoked grant gets 401. The orderly stop reaches the provider after the notice. |
+| `grant-bound` in the released Koine 0.7.0 host | `INCOMPATIBLE`: "requires provider framework 1.2 or later; this Koine supplies 1.1". The initialiser log is empty. |
+| `grant-bound` in the released baseline host | `INCOMPATIBLE`: "requires provider framework 1.2 or later; this Koine supplies 1.0". The initialiser log is empty. |
+| `grant-bound-feature-only` in the released Koine 0.7.0 host | `INCOMPATIBLE`: "requires host features this Koine lacks: grant-bound-lifetimes-v1". The initialiser log is empty. |
+| `grant-bound-feature-only` in the newer host | `REJECTED` before any code loads: "requires grant-bound-lifetimes-v1 but declares framework minimum minor 1; the feature needs 1.2". |
+| `additional-built-against-1.1` in the newer host | `ACTIVE`, with every check of a working pair and the four checks of `additional-capabilities-v1`. |
+| `additional-built-against-1.1` in the released Koine 0.7.0 host | The control: the same result in the host that the provider was built for. |
+| `revision2-built-against-newer` in the released baseline host | `REJECTED`: "The dynamic loader refused". The initialiser log is empty. |
+| `revision2-built-against-newer` in the newer host | The control: `ACTIVE`, with every check of a working pair. |
+
+### Run record
+
+The run was on 2026-12-05, in debug, with `task compat:build` and then
+`task compat:verify`. It ran on macOS 27.2.1 (26B131), arm64, with Apple Swift
+6.4.2 (swiftlang-6.4.2.1.9), Xcode 27.2 (27B52) and Task 3.54.0. The baseline
+was `v0.1.0`, and the old host of minor 1 was the released Koine 0.7.0, tag
+`v0.7.0`. The run had 55 cases. Each case in the table above passed every check,
+and no binary changed during the run.
+
+Five checks failed, all in the input pairs. Those pairs still pin input 1.0.0,
+and this tree serves input 1.1.0 since `input-holds-k4`. The new host loads
+input 1.1.0 as `ACTIVE`, and the released 0.6.0 host still refuses it before
+load. But the pinned rows and the pinned profile differ. The acceptance of held
+interactions owns the input pairs.
+
+The two `additional-capabilities-v1` pairs
+that this run named "built against 1.1" were built against 1.2. The driver now
+names them so.
+
+### What minor 2 costs an older host
+
+Each provider of this tree is compiled against 1.2, so each binds the descriptor
+of `grantEnded(_:)`. Input 1.1.0 declares minimum minor 2, so an older host
+refuses it before load. The desktop, workspace and menus bundles of this tree
+keep their manifests, which declare an older minimum minor. An older host that
+receives one of them as a per-user update passes its manifest checks. Then its
+dynamic loader refuses the bundle at `dlopen`, and no code of the bundle runs.
+A first-party update for an older host must be compiled against the framework of
+that host.
 
 ## Supported binary baseline
 
@@ -210,7 +276,7 @@ checks it before `dlopen`.
 | Minimum OS | macOS 26.0 | `LC_BUILD_VERSION minos 26.0` in the hosts and the framework images of both revisions, from `platforms: [.macOS(.v26)]` in both packages. The fixture providers are built for 13.0, as test material (below). The supported matrix is macOS 26 on arm64: [latency-and-support-matrix.md](latency-and-support-matrix.md). |
 | Swift runtime | The runtime of the OS, at `/usr/lib/swift` | `otool -L`: the framework and the providers link `libswiftCore` and `libswift_Concurrency` from `/usr/lib/swift`, and they embed no runtime. Every macOS 26 runtime is newer than the `minimumSwiftRuntime` of the manifests, 5.7. |
 | Compiler | Swift 6.4, language mode 6 | The `swift-compiler-version` line of the emitted `.swiftinterface`. Swift 6.4 built both revisions and every provider. |
-| Framework | Major 1, with minor 0 (released, 0.1.0) and minor 1 (this tree). Since minor 1, the one host feature is `additional-capabilities-v1`. | `HostCompatibility`, `koineHostFeatures` and the pairs above. |
+| Framework | Major 1, with minor 0 (released, 0.1.0), minor 1 (released, 0.7.0 among others) and minor 2 (this tree). Minor 1 carries the host feature `additional-capabilities-v1`, and minor 2 carries `grant-bound-lifetimes-v1`. | `HostCompatibility`, `koineHostFeatures` and the pairs above. |
 
 <!-- tc: pending because the conversion has not reached this part of the document -->
 
@@ -249,12 +315,12 @@ here, not merely untested.
 <!-- tc: on -->
 
 - **Distribution of older framework minors.** Each release ships one framework.
-  Koine 0.1.0 shipped 1.0, and this tree has 1.1. The pairs above build both and
-  pair them. But each pair joins a released tree and an unreleased tree, on
-  unsigned hosts. Nothing distributes 1.0 to a plugin author beside 1.1. No run
-  under the signed application spans the two minors. The rule in "A plugin is
-  compiled against the oldest minor it declares" stands, and it binds each
-  release that adds a protocol requirement.
+  Koine 0.1.0 shipped 1.0, Koine 0.7.0 shipped 1.1, and this tree has 1.2. The
+  pairs above build all three and pair them. But each pair joins a released tree
+  and an unreleased tree, on unsigned hosts. Nothing distributes an older minor
+  to a plugin author beside 1.2. No run under the signed application spans two
+  minors. The rule in "A plugin is compiled against the oldest minor it
+  declares" stands, and it binds each release that adds a protocol requirement.
 
 <!-- tc: pending because the conversion has not reached this part of the document -->
 

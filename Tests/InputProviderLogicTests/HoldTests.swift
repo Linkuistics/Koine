@@ -10,6 +10,9 @@ struct HoldTests {
     static let dia = AppFacts(localizedName: "Dia", executableName: "Dia", bundleIdentifier: "company.thebrowser.dia")
     static let target = "koine://input/target/900/1764300000000001"
     static let run = "0123456789abcdef0123456789abcdef"
+    /// The grant scope of the requests in these tests, and the scope of another grant.
+    static let scope = "00112233445566778899aabbccddeeff"
+    static let otherScope = "ffeeddccbbaa99887766554433221100"
     static let granted = PostingConsent(accessibility: true, posting: true)
     static let withheld = PostingConsent(accessibility: true, posting: false)
 
@@ -60,11 +63,11 @@ struct HoldTests {
 
     func start(
         _ holds: inout Holds, _ world: World, route: HoldRoute = .process, modifiers: [InputModifier] = [.control],
-        reference: String = Self.target, now: Duration = .zero
+        reference: String = Self.target, scope: String = Self.scope, now: Duration = .zero
     ) -> HoldAction<ChordEvent> {
         holds.start(
             target: reference, modifiers: modifiers, opening: Self.tab, cancel: Self.escape, route: route,
-            koine: Self.koine, now: now, environment: world.environment
+            scope: scope, koine: Self.koine, now: now, environment: world.environment
         )
     }
 
@@ -146,10 +149,11 @@ struct HoldTests {
         func refused(
             _ subject: String, _ expected: Result<HoldReceipt, HoldFailure>, log: [String],
             modifiers: [InputModifier] = [.control], reference: String = Self.target, route: HoldRoute = .process,
-            open: Bool = false, configure: (World) -> Void = { _ in }
+            open: Bool = false, revoked: Bool = false, configure: (World) -> Void = { _ in }
         ) {
             var holds = Holds(run: Self.run)
-            if open { _ = start(&holds, World()) }
+            if open { _ = start(&holds, World(), scope: Self.otherScope) }
+            if revoked { _ = holds.grantEnded(Self.scope, environment: World().environment) }
             let world = World()
             configure(world)
             let action = start(&holds, world, route: route, modifiers: modifiers, reference: reference)
@@ -183,6 +187,18 @@ struct HoldTests {
         refused(
             "a hold is open", .success(HoldReceipt(outcome: .holdOpen, hold: nil, end: nil)),
             log: ["consent", "lookup"], open: true)
+        refused(
+            "a hold is open and the grant was revoked", .success(HoldReceipt(outcome: .holdOpen, hold: nil, end: nil)),
+            log: ["consent", "lookup"], open: true, revoked: true)
+        let revokedEnd = InteractionEnd(reason: .grantRevoked, cleanup: .sent)
+        refused(
+            "a revoked grant",
+            .success(HoldReceipt(outcome: .ended, hold: "koine://input/hold/\(Self.run)/1", end: revokedEnd)),
+            log: ["consent", "lookup"], revoked: true)
+        refused(
+            "a revoked grant on the session route with the target not in front",
+            .success(HoldReceipt(outcome: .ended, hold: "koine://input/hold/\(Self.run)/1", end: revokedEnd)),
+            log: ["consent", "lookup"], route: .session, revoked: true, configure: { $0.front = 500 })
         refused(
             "a session hold on a target that is not in front",
             .success(HoldReceipt(outcome: .targetNotFront, hold: nil, end: nil)), log: ["consent", "lookup", "front"],
@@ -473,6 +489,89 @@ struct HoldTests {
         #expect(posts9.isEmpty)
     }
 
+    // MARK: The grant binding
+
+    /// A revocation of the grant that started the hold ends it as a cancel: the cancel chord to the target, then the
+    /// release by the route. A later call reports the end and its reason.
+    @Test(arguments: [(HoldRoute.process, HoldPostRoute.process(900)), (.session, .session)])
+    func aRevocationEndsTheHoldOfItsGrantAsACancel(route: HoldRoute, release: HoldPostRoute) throws {
+        var (holds, world, hold) = opened(route: route)
+        let posts = holds.grantEnded(Self.scope, environment: world.environment)
+        #expect(
+            posts == [
+                HoldPost(events: Self.escapeHeld, route: .process(900)),
+                HoldPost(events: Self.releaseControl, route: release),
+            ])
+        #expect(holds.ledger.current == nil)
+        #expect(holds.deadline == nil)
+        world.consent = PostingConsent(accessibility: false, posting: false)
+        let later = holds.call(.confirm, hold: hold, now: .seconds(1), environment: world.environment)
+        let end = InteractionEnd(reason: .grantRevoked, cleanup: .sent)
+        #expect(try later.result.get() == HoldReceipt(outcome: .ended, hold: hold, end: end))
+        #expect(later.posts.isEmpty)
+    }
+
+    /// A revocation of another grant sends nothing and leaves the hold open.
+    @Test func aRevocationOfAnotherGrantKeepsTheHold() throws {
+        var (holds, world, hold) = opened()
+        let posts = holds.grantEnded(Self.otherScope, environment: world.environment)
+        #expect(posts.isEmpty)
+        #expect(world.log.isEmpty)
+        let step = holds.call(.step(Self.tab), hold: hold, now: .seconds(1), environment: world.environment)
+        #expect(try step.result.get().outcome == .stepped)
+    }
+
+    /// The notice comes first, and then a Start that dispatch admitted before the revocation. The Start finds its
+    /// scope among the ended scopes. It reports `ENDED` with `GRANT_REVOKED`, and it creates and sends nothing.
+    @Test func aNoticeBeforeAStartMakesTheStartReportEndedAndSendNothing() throws {
+        var holds = Holds(run: Self.run)
+        let world = World()
+        let notice = holds.grantEnded(Self.scope, environment: world.environment)
+        #expect(notice.isEmpty)
+        #expect(world.log.isEmpty, "with no open hold, the notice reads nothing")
+        let action = start(&holds, world)
+        let end = InteractionEnd(reason: .grantRevoked, cleanup: .sent)
+        let hold = "koine://input/hold/\(Self.run)/1"
+        #expect(try action.result.get() == HoldReceipt(outcome: .ended, hold: hold, end: end))
+        #expect(action.posts.isEmpty)
+        #expect(world.log == ["consent", "lookup"])
+        #expect(holds.ledger.current == nil)
+        #expect(holds.deadline == nil)
+        let later = holds.call(.cancel, hold: hold, now: .seconds(1), environment: world.environment)
+        #expect(try later.result.get() == HoldReceipt(outcome: .ended, hold: hold, end: end))
+        #expect(later.posts.isEmpty)
+        // Another grant still starts a hold, with the next serial.
+        let other = start(&holds, world, scope: Self.otherScope)
+        #expect(try other.result.get() == HoldReceipt(outcome: .started, hold: "koine://input/hold/\(Self.run)/2", end: nil))
+    }
+
+    /// The Start comes first: it opens the hold and posts the press and the opening chord. The notice then ends that
+    /// hold as a cancel, and the scope stays ended for a later Start.
+    @Test func aStartBeforeTheNoticeOpensTheHoldAndTheNoticeEndsIt() throws {
+        var holds = Holds(run: Self.run)
+        let world = World()
+        let started = start(&holds, world)
+        #expect(try started.result.get().outcome == .started)
+        #expect(started.posts.count == 2)
+        let notice = holds.grantEnded(Self.scope, environment: world.environment)
+        #expect(notice.count == 2)
+        #expect(notice.first == HoldPost(events: Self.escapeHeld, route: .process(900)))
+        let again = start(&holds, world)
+        #expect(try again.result.get().end == InteractionEnd(reason: .grantRevoked, cleanup: .sent))
+        #expect(try again.result.get().outcome == .ended)
+        #expect(again.posts.isEmpty)
+    }
+
+    /// Without posting access at a revocation, Koine still posts what it can create, and the cleanup is unconfirmed.
+    @Test func aRevocationWithoutConsentIsUnconfirmed() throws {
+        var (holds, world, hold) = opened()
+        world.consent = Self.withheld
+        let posts = holds.grantEnded(Self.scope, environment: world.environment)
+        #expect(posts.count == 2)
+        let later = holds.call(.renew, hold: hold, now: .seconds(1), environment: world.environment)
+        #expect(try later.result.get().end == InteractionEnd(reason: .grantRevoked, cleanup: .unconfirmed))
+    }
+
     /// Without posting access at an end, Koine still posts what it can create, and the cleanup is unconfirmed.
     @Test func anEndWithoutConsentIsUnconfirmed() throws {
         var (holds, world, hold) = opened()
@@ -503,7 +602,7 @@ struct HoldTests {
         #expect(posts11 == [HoldPost(events: Self.releaseControl, route: .process(900))])
     }
 
-    /// Each of the four ends of this leaf leaves no open hold, so a new Start opens the next serial.
+    /// An end that Koine chooses leaves no open hold, so a new Start opens the next serial.
     @Test func aNewHoldStartsAfterAnEnd() throws {
         var (holds, world, _) = opened()
         _ = holds.stop(environment: world.environment)

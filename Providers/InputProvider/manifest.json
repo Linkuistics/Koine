@@ -6,8 +6,8 @@
   "architectures": ["@ARCH@"],
   "minimumOS": "@MINIMUM_OS@",
   "minimumSwiftRuntime": "5.7",
-  "framework": { "major": 1, "minimumMinor": 1 },
-  "requiredFeatures": ["additional-capabilities-v1", "input-disclosures-v1"],
+  "framework": { "major": 1, "minimumMinor": 2 },
+  "requiredFeatures": ["additional-capabilities-v1", "grant-bound-lifetimes-v1", "input-disclosures-v1"],
   "principalClass": "KoineInputProviderFactory",
   "library": "libInputProvider.dylib"
 }

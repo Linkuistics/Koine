@@ -98,4 +98,9 @@ extension ProviderDescriptor {
     /// loading; a host that has it refuses a descriptor that uses the
     /// requirements without declaring it.
     public static var additionalCapabilitiesFeature: String { "additional-capabilities-v1" }
+
+    /// Framework minor 2. The required feature of a provider that relies on
+    /// `Provider.grantEnded(_:)`. A host that lacks it refuses the provider
+    /// before loading.
+    public static var grantBoundLifetimesFeature: String { "grant-bound-lifetimes-v1" }
 }

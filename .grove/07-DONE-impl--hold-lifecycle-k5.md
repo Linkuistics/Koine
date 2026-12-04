@@ -64,3 +64,45 @@ N tests.
   after the design review. A Start in flight at a revocation can still open
   its hold before the notice, as the baseline allows. Its running log gives the
   reasons.
+
+## Decisions (running log)
+
+- **Every successful admission check of a grant draws its scope.** The draw
+  is in `Authority.admit`, in one critical section with the whole check.
+  Preflight, dispatch and read checks all use it, so preflight already gives
+  a grant its scope. A refused check draws nothing. A principal without a
+  grant gets an empty scope.
+- **A revocation returns the scope once.** `Authority.revoke` removes the
+  scope in the critical section of its commit. So a repeated revocation of
+  the same grant sends no second notice.
+- **The revoke action awaits the notices.** After the commit, it calls
+  `grantEnded(_:)` on each started provider in turn, as outstanding
+  lifecycle work that a stop waits for. So the revocation response arrives
+  after each provider has ended its interactions.
+- **A Start of an ended scope takes a serial.** It records the new hold as
+  ended with `GRANT_REVOKED` and the cleanup `SENT`, because the end has no
+  event to post. A later call on that reference reports the end.
+- **The fixture shows the notice through fields and a file.** The build
+  `FIXTURE_GRANT_BOUND` serves the request scope and the ended scopes. It
+  appends each lifecycle call to a file that a test names, so a test sees
+  the orderly stop after the host is gone.
+- **Minor 2 makes every provider built against it need 1.2.** `grantEnded`
+  is a protocol requirement with a default, so each conformance compiled
+  against 1.2 binds its descriptor. The pair "built against the newer
+  framework and declaring 1.0, old host" is now refused by the dynamic
+  loader, and the pairs expect that. The desktop, workspace and menus
+  manifests stay unchanged, as this task file says. An older host refuses
+  their bundles of this tree at `dlopen`, before any code runs. The
+  binary-compatibility record states this limit.
+- **The N seam pairs a provider of minor 1 with the new host.** It is the
+  fixture with additional capabilities, compiled against the framework 1.1
+  of the released Koine 0.7.0. The old host of minor 1 is the 0.7.0 host.
+- **No adversarial review leaf follows this one.** The framework change is
+  hard to reverse, but `held-interactions-k8` reviewed its design, and
+  `held-interactions-k9` integrated the findings. The implementation follows
+  that design. Independently built pairs check both directions, and a source
+  citation in `ProviderFactory.swift` states the rule of library evolution.
+  Acceptance comes next.
+- **The input pairs of the compatibility driver stay with acceptance.** They
+  still pin input 1.0.0, so five of their checks fail. The binary-compatibility
+  record names this, and `held-interactions-acceptance-k6` owns the pairs.

@@ -76,11 +76,14 @@ public let inputDisclosuresFeature = "input-disclosures-v1"
 
 /// Host features a provider may require: `additional-capabilities-v1`, carried by
 /// framework minor 1 (docs/specs/machine.md, "Additional capability requirements"),
-/// `first-party-selection-v1`, `workspace-native-disclosures-v1`, `desktop-disclosures-v1`,
-/// `desktop-disclosures-v2` and `input-disclosures-v1`, which need no framework minor.
+/// `grant-bound-lifetimes-v1`, carried by framework minor 2 (docs/specs/machine.md,
+/// "Grant-bound lifetimes"), and `first-party-selection-v1`, `workspace-native-disclosures-v1`,
+/// `desktop-disclosures-v1`, `desktop-disclosures-v2` and `input-disclosures-v1`, which need no
+/// framework minor.
 public let koineHostFeatures: Set<String> = [
-    ProviderDescriptor.additionalCapabilitiesFeature, firstPartySelectionFeature, workspaceNativeDisclosuresFeature,
-    desktopDisclosuresFeature, desktopDisclosuresV2Feature, inputDisclosuresFeature,
+    ProviderDescriptor.additionalCapabilitiesFeature, ProviderDescriptor.grantBoundLifetimesFeature,
+    firstPartySelectionFeature, workspaceNativeDisclosuresFeature, desktopDisclosuresFeature,
+    desktopDisclosuresV2Feature, inputDisclosuresFeature,
 ]
 
 /// An identifier and prefix reserved to a shipped provider. Names beneath a

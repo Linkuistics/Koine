@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 import Foundation
 import KoineCore
-import KoineProviderLoader
 import Testing
+
+@testable import KoineProviderLoader
 
 @testable import KoineServer
 
@@ -66,8 +67,8 @@ import Testing
 
     // MARK: The release and its host feature
 
-    /// The bundle is release 1.1.0 with schema 1.1.0. It requires input-disclosures-v1, which the core advertises
-    /// beside its other features.
+    /// The bundle is release 1.1.0 with schema 1.1.0. It needs framework minor 2, and it requires
+    /// grant-bound-lifetimes-v1 and input-disclosures-v1, which the core advertises beside its other features.
     @Test func theHostAdvertisesTheFeatureThatTheBundleRequires() throws {
         #expect(koineHostFeatures.contains("input-disclosures-v1"))
         #expect(inputDisclosuresFeature == "input-disclosures-v1")
@@ -76,7 +77,11 @@ import Testing
                 with: Data(
                     contentsOf: try DesktopProviderTests.root().appendingPathComponent("Input.koineprovider/manifest.json"))
             ) as? [String: Any])
-        #expect(manifest["requiredFeatures"] as? [String] == ["additional-capabilities-v1", "input-disclosures-v1"])
+        #expect(
+            manifest["requiredFeatures"] as? [String]
+                == ["additional-capabilities-v1", "grant-bound-lifetimes-v1", "input-disclosures-v1"])
+        #expect((manifest["framework"] as? [String: Any])?["minimumMinor"] as? Int == 2)
+        #expect(koineHostFeatures.contains("grant-bound-lifetimes-v1"))
         #expect(manifest["version"] as? String == "1.1.0" && manifest["schemaVersion"] as? String == "1.1.0")
     }
 
@@ -112,6 +117,25 @@ import Testing
             return
         }
         #expect(reason.contains("input-disclosures-v1"), Comment(rawValue: reason))
+        #expect(!recorder.attempts.map(\.providerId).contains("input"), "it was never loaded")
+
+        // A host of framework minor 1, as the released 0.8.0 host is, refuses it for the minor. A host of minor 2
+        // without grant-bound-lifetimes-v1 refuses it for that feature.
+        let minor1 = try await select(HostCompatibility(frameworkMajor: 1, frameworkMinor: 1, features: koineHostFeatures))
+        let old = try #require(minor1.reports.first { $0.provider == "input" })
+        guard case .incompatible(let minorReason) = old.outcome else {
+            Issue.record("the input bundle was not refused by a minor-1 host: \(old.outcome)")
+            return
+        }
+        #expect(minorReason.contains("1.2 or later"), Comment(rawValue: minorReason))
+        let unbound = try await select(
+            HostCompatibility(features: koineHostFeatures.subtracting(["grant-bound-lifetimes-v1"])))
+        let refused = try #require(unbound.reports.first { $0.provider == "input" })
+        guard case .incompatible(let featureReason) = refused.outcome else {
+            Issue.record("the input bundle was not refused without the feature: \(refused.outcome)")
+            return
+        }
+        #expect(featureReason.contains("grant-bound-lifetimes-v1"), Comment(rawValue: featureReason))
         #expect(!recorder.attempts.map(\.providerId).contains("input"), "it was never loaded")
 
         // The control: the same bundle on a host that advertises the feature is not refused for it.

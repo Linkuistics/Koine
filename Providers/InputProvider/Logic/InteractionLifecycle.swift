@@ -1,6 +1,6 @@
 /// The lifecycle of an interaction that lasts across requests (docs/specs/app-input.md, "The hold reference", "How
-/// Koine ends a hold" and "The inactivity bound"). It holds the reference, the inactivity bound, the rule of the front
-/// app and the kept ends. It names no type of the input provider, so the menus provider can compile this one file
+/// Koine ends a hold", "The inactivity bound" and "The grant binding"). It holds the reference, the inactivity bound,
+/// the rule of the front app, the grant scopes and the kept ends. It names no type of the input provider, so the menus provider can compile this one file
 /// under its own module name for context menus, as docs/adr/providers-own-interaction-lifecycles.md records. Nothing
 /// here posts an event or reads the system: the provider passes each time as a plain duration on its continuous clock.
 
@@ -53,12 +53,13 @@ struct InteractionReference: Equatable, Sendable {
     }
 }
 
-/// The open interaction: what the provider needs for its cleanup, the process identifier of its target, its deadline,
-/// and whether its target has been the front app.
+/// The open interaction: what the provider needs for its cleanup, the process identifier of its target, the grant
+/// scope of the request that opened it, its deadline, and whether its target has been the front app.
 struct OpenInteraction<Interaction: Sendable>: Sendable {
     let serial: Int
     let interaction: Interaction
     let targetPid: Int32
+    let scope: String
     var deadline: Duration
     var targetHasBeenFront: Bool
 }
@@ -76,7 +77,8 @@ enum InteractionLookup<Interaction: Sendable>: Sendable {
     case open(OpenInteraction<Interaction>)
 }
 
-/// The interactions of one run: at most one open interaction, and the ends of the latest 256.
+/// The interactions of one run: at most one open interaction, the ends of the latest 256, and the grant scopes that
+/// ended in the run.
 struct InteractionLedger<Interaction: Sendable>: Sendable {
     /// The inactivity bound: 10 seconds after the open or the last renewal.
     static var bound: Duration { .seconds(10) }
@@ -90,6 +92,10 @@ struct InteractionLedger<Interaction: Sendable>: Sendable {
     private var issued = 0
     private var ends: [Int: InteractionEnd] = [:]
     private var order: [Int] = []
+    /// The scope of each grant that the host reported as ended in this run. The host refuses each later request of
+    /// such a grant before dispatch. A request that dispatch admitted before the revocation can still arrive after
+    /// the notice, and this set keeps it from opening an interaction.
+    private var endedScopes: Set<String> = []
 
     init(prefix: String, run: String) {
         self.prefix = prefix
@@ -105,16 +111,40 @@ struct InteractionLedger<Interaction: Sendable>: Sendable {
         return .unknown
     }
 
-    /// Opens an interaction, starts its bound and records whether its target is the front app. It returns the
-    /// reference. The caller ends the open interaction first.
-    mutating func open(_ interaction: Interaction, targetPid: Int32, frontPid: Int32?, now: Duration) -> String {
+    /// Opens an interaction with the grant scope of its request, starts its bound and records whether its target is
+    /// the front app. It returns the reference. The caller ends the open interaction first.
+    mutating func open(
+        _ interaction: Interaction, targetPid: Int32, frontPid: Int32?, scope: String, now: Duration
+    ) -> String {
         precondition(current == nil, "one open interaction")
         issued += 1
         current = OpenInteraction(
-            serial: issued, interaction: interaction, targetPid: targetPid, deadline: now + Self.bound,
+            serial: issued, interaction: interaction, targetPid: targetPid, scope: scope, deadline: now + Self.bound,
             targetHasBeenFront: frontPid == targetPid
         )
         return InteractionReference(run: run, serial: issued).uri(prefix: prefix)
+    }
+
+    /// Issues a reference for an interaction that ended before it opened, and keeps its end. It returns the
+    /// reference.
+    mutating func record(_ end: InteractionEnd) -> String {
+        issued += 1
+        keep(end, of: issued)
+        return InteractionReference(run: run, serial: issued).uri(prefix: prefix)
+    }
+
+    /// Whether the host reported the grant of this scope as ended in this run. An empty scope names no grant, so it
+    /// never ended.
+    func hasEnded(scope: String) -> Bool {
+        !scope.isEmpty && endedScopes.contains(scope)
+    }
+
+    /// The host reported that the grant of this scope ended. The ledger keeps the scope for the run. It returns true
+    /// when the open interaction has this scope, which ends the interaction. An empty scope names no grant.
+    mutating func grantEnded(_ scope: String) -> Bool {
+        guard !scope.isEmpty else { return false }
+        endedScopes.insert(scope)
+        return current?.scope == scope
     }
 
     mutating func renew(now: Duration) {
@@ -143,8 +173,12 @@ struct InteractionLedger<Interaction: Sendable>: Sendable {
     mutating func end(_ end: InteractionEnd) {
         guard let open = current else { return }
         current = nil
-        ends[open.serial] = end
-        order.append(open.serial)
+        keep(end, of: open.serial)
+    }
+
+    private mutating func keep(_ end: InteractionEnd, of serial: Int) {
+        ends[serial] = end
+        order.append(serial)
         if order.count > Self.keptEnds { ends[order.removeFirst()] = nil }
     }
 }
