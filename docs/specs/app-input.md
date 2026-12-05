@@ -944,6 +944,9 @@ cases come with framework minor 2.
 The V seam passes in Zed on both routes
 ([record](../verification/held-interactions-vm.md)).
 
+The H seam passes in Dia on the session route, with one walk to Confirm and
+one walk to Cancel ([record](../verification/held-interactions-host.md)).
+
 [InteractionLifecycleTests](../../Tests/InputProviderLogicTests/InteractionLifecycleTests.swift)
 hold the hold reference, the limit of 256 ends, the bound and the front rule.
 [HoldTests](../../Tests/InputProviderLogicTests/HoldTests.swift) hold the

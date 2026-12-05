@@ -1,0 +1,88 @@
+
+== 13:15:01 The start state
+installed Koine: 0.8.0, CDHash=9194a47a08c8b33b58f983db10aebcacc5e486d5
+installed Koine running: no 
+candidate: 0.8.0, CDHash=57b4bfb56d1050b7d3f396ab25a16959f15ff012
+front app: com.googlecode.iterm2
+Dia: pid 4885, 1.60.1
+macOS: 27.2.1 (26B131)
+{"trusted":true,"postAccess":true,"session":false,"hid":false}
+keyboard states at the start: {"session":false,"hid":false}
+Antony quits the installed Koine from its menu, if it runs.
+
+== 13:15:12 Copy the data directory of the installed Koine
+data directory: 36 files, manifest 34ce75f39a89
+copy: /Users/antony/Library/Application Support/Koine.host-check-backup, identical to the record
+
+== 13:15:12 Launch the candidate from its build path
+candidate running: pid 76616 ; endpoint written Dec  5 13:15:14 2026
+
+== 13:15:15 Request a grant for input:read and input:control
+{"case": "enrol", "status": 200, "response": {"data": {"koineRequestGrant": {"requestId": "212575a0-c2e0-486d-918f-f7b68f76173d", "comparisonCode": "ACSW-NMG8"}}}}
+Antony approves the request named k11-host-check in the candidate's Settings window.
+{"case": "poll", "status": 200, "response": {"data": {"koineGrantRequest": {"requestId": "212575a0-c2e0-486d-918f-f7b68f76173d", "clientLabel": "k11-host-check", "comparisonCode": "ACSW-NMG8", "requestedCapabilities": ["input:read", "input:control"], "state": "APPROVED", "grant": {"grantId": "57e12624-ccf4-498c-a9df-afafd975c619", "clientLabel": "k11-host-check", "capabilities": ["input:control", "input:read"], "state": "ACTIVE"}}}}}
+
+== 13:16:02 Walk with confirm, on the session route
+{"trusted":true,"postAccess":true,"session":false,"hid":false}
+keyboard states before the walk: {"session":false,"hid":false}
+Dia in front, pid 4885
+start tab: {"window":true,"titlePresent":true,"tabs":39,"selectedIndex":32}
+capture 13:16:06: {"data":{"inputFrontTarget":{"ref":"koine://input/target/4885/1796378338655682","name":"Dia","bundleIdentifier":"company.thebrowser.dia","protection":"ADDRESSABLE"}}}
+start 13:16:06: {"data":{"inputStartHold":{"outcome":"STARTED","hold":"koine://input/hold/ee62bab9b8200302c3915c7ab3daa912/1","end":null}}}
+step-forwards 13:16:10: {"data":{"inputStepHold":{"outcome":"STEPPED","end":null}}}
+step-back 13:16:13: {"data":{"inputStepHold":{"outcome":"STEPPED","end":null}}}
+confirm 13:16:16: {"data":{"inputConfirmHold":{"outcome":"CONFIRMED","end":{"reason":"CONFIRMED","cleanup":"SENT"}}}}
+witness: {"samples":769,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+keyboard states after the walk: {"session":false,"hid":false}
+front tab: {"titlePresent":true,"tabs":39,"selectedIndex":31,"changed":true}
+Antony reports what Dia showed: did the list open, did the highlight move, and how did the list close?
+
+== 13:16:58 Walk with cancel, on the session route
+{"trusted":true,"postAccess":true,"session":false,"hid":false}
+keyboard states before the walk: {"session":false,"hid":false}
+Dia in front, pid 4885
+start tab: {"window":true,"titlePresent":true,"tabs":39,"selectedIndex":31}
+capture 13:17:01: {"data":{"inputFrontTarget":{"ref":"koine://input/target/4885/1796378338655682","name":"Dia","bundleIdentifier":"company.thebrowser.dia","protection":"ADDRESSABLE"}}}
+start 13:17:01: {"data":{"inputStartHold":{"outcome":"STARTED","hold":"koine://input/hold/ee62bab9b8200302c3915c7ab3daa912/2","end":null}}}
+step-forwards 13:17:05: {"data":{"inputStepHold":{"outcome":"STEPPED","end":null}}}
+cancel 13:17:08: {"data":{"inputCancelHold":{"outcome":"CANCELLED","end":{"reason":"CANCELLED","cleanup":"SENT"}}}}
+witness: {"samples":572,"sessionControl":true,"hidControl":true,"fronts":["company.thebrowser.dia"]}
+keyboard states after the walk: {"session":false,"hid":false}
+front tab: {"titlePresent":true,"tabs":39,"selectedIndex":31,"changed":false}
+Antony reports what Dia showed: did the list open, did the highlight move, and how did the list close?
+
+== 13:17:14 The app that was in front at the start, to the front again
+front app: com.googlecode.iterm2
+
+== 13:18:05 Restore the data directory and the installed Koine
+what the candidate changed:
+1c1
+< b7c4edaa669f9805433ead63020a554f4a6676a442f41c925589501b41aa7207  ./grants.sqlite
+---
+> d716c1ef0ed690c8fbfd6e1068fecb7cd00a2259e519af433ca251a953f18f00  ./grants.sqlite
+16a17,21
+> 5f746e2bb98e2803212a8fe65bd46978fe0af03b7a7ee156add99483cfe58f19  ./ProviderStaging/Desktop-9d40ddfb543a056573e139dd07ecfce0/_CodeSignature/CodeResources
+> 4f0ae19489ee20f3a0d709e978a7ddf23f41e4d6dc6a86de7eff73c03e1e1174  ./ProviderStaging/Desktop-9d40ddfb543a056573e139dd07ecfce0/Info.plist
+> 4309afe48c7576ffdd2681a65d2f41848f09261f1cdff0518c081581c0f3565b  ./ProviderStaging/Desktop-9d40ddfb543a056573e139dd07ecfce0/libDesktopProvider.dylib
+> c9aec051f8fe65d4a68bf33f34c81d75c71613bc37957b0132eaa19a217ee23b  ./ProviderStaging/Desktop-9d40ddfb543a056573e139dd07ecfce0/manifest.json
+> cb06ce9e581ae6500cbe21a0f79ddf131816dcfea57f7047b1042ad35537a3dc  ./ProviderStaging/Desktop-9d40ddfb543a056573e139dd07ecfce0/schema.graphql
+21a27,41
+> c30cc5964cde5a3eafd38d799136c462c1199292c4744fa14b855cdfbe233cf9  ./ProviderStaging/Input-219783cfa6a7bd0a96da8b8d056d65e0/_CodeSignature/CodeResources
+> 69864e0977d55e289896dcbb3e7fbbfc7aa71a0f0f2d6e65ec4f77018c0d8580  ./ProviderStaging/Input-219783cfa6a7bd0a96da8b8d056d65e0/Info.plist
+> ebb35b1bc8b5970529c101227f4151ba592541a41bbe8156c238c7c8ce360506  ./ProviderStaging/Input-219783cfa6a7bd0a96da8b8d056d65e0/libInputProvider.dylib
+> d3446694baa7546d6c8a69074b344585f24a03b060c187d2f0ee7f23ee558da5  ./ProviderStaging/Input-219783cfa6a7bd0a96da8b8d056d65e0/manifest.json
+> 28f3ce65b5aacff6e141555dba6baf65e4720b45f358d462d7b8af0adc2fcb16  ./ProviderStaging/Input-219783cfa6a7bd0a96da8b8d056d65e0/schema.graphql
+> 317c83a443e37f09a89f7272120c71052a8491bb0b19e86ea822d8f73580b951  ./ProviderStaging/Menus-3531576e427f116c89cabc096781bb67/_CodeSignature/CodeResources
+> 76e1f23953c34165e3dcec234dd0994086fc55ae6c93887468bb273a20ccc3e6  ./ProviderStaging/Menus-3531576e427f116c89cabc096781bb67/Info.plist
+> 8b3300f4648263443eda03774741adf3b906bfc1fd8dbc50c26804c6cac22af8  ./ProviderStaging/Menus-3531576e427f116c89cabc096781bb67/libMenusProvider.dylib
+> 35e2ba4bac1b1e68777bbe909c8fc1af2d3aae37652e6389a49773128e5f2857  ./ProviderStaging/Menus-3531576e427f116c89cabc096781bb67/manifest.json
+> f75fb37f3d90dfbd61b2335b7fcb518b4c6bfdae383194b9a168627061a29c64  ./ProviderStaging/Menus-3531576e427f116c89cabc096781bb67/schema.graphql
+> 88b9c07733d1105ce827e8ee450e858cd6a3e453e71cc94c9392c2ecbe76f18f  ./ProviderStaging/Workspace-33e0231bd9f5e1d1d1a3c2acf8890ede/_CodeSignature/CodeResources
+> 6bb5154d0fd08c30d46c638426e02e58bfc424826c99a8819d9bafaeb63b7027  ./ProviderStaging/Workspace-33e0231bd9f5e1d1d1a3c2acf8890ede/Info.plist
+> 4bf5c7f49082068b3ced47bf9109f2fd585d6719b6c5e758275de2bd61a0cac8  ./ProviderStaging/Workspace-33e0231bd9f5e1d1d1a3c2acf8890ede/libWorkspaceProvider.dylib
+> 420b5fc06cf0e61a719cc4c93876fc0496f9cf5921858b788f67cc5d508f0b00  ./ProviderStaging/Workspace-33e0231bd9f5e1d1d1a3c2acf8890ede/manifest.json
+> b4b6092bc435318476d166686e94703982d797e92fb72c79d0f0595be0b68edf  ./ProviderStaging/Workspace-33e0231bd9f5e1d1d1a3c2acf8890ede/schema.graphql
+installed Koine running: pids 
+installed Koine: 0.8.0, CDHash=9194a47a08c8b33b58f983db10aebcacc5e486d5
+keyboard states after the restore: {"session":false,"hid":false}
+data directory: identical to the record; the copy is removed; the candidate is unregistered from Launch Services
