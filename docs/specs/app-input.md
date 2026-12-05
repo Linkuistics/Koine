@@ -625,14 +625,17 @@ After a restart, a call with an older hold reference reports `ENDED` with
   Zed, a mouse event or an activation before the opening chord clears the held
   Control, as the probe found.
 - **One open hold.** A second Start reports `HOLD_OPEN` until the first hold
-  ends.
+  ends. Issue [#43](https://github.com/Linkuistics/Koine/issues/43) holds
+  several open holds.
 - **Other input operations act during a hold.** Koine does not end a hold for
   a chord or a Space switch. A chord to the target releases its own modifiers,
   and its key events carry only its own flags. So an app that follows its own
   events, such as Zed, can act as on the release of the hold. A Space switch
   posts Control at the HID event tap, so it can clear a session hold of
   Control. The hold stays open until one of its ends. A client sends each
-  chord of a walk with Step.
+  chord of a walk with Step. Issue
+  [#44](https://github.com/Linkuistics/Koine/issues/44) holds an end or a
+  refusal before such a post.
 - **A Start in flight at a revocation.** A Start that dispatch admitted before
   the revocation can open its hold before the notice arrives. The notice then
   ends the hold as a cancel. The press and the opening chord have already
@@ -963,8 +966,11 @@ with `KOINE_STOPPED` on a host without consent too.
 ## Out of scope
 
 - A declared client presentation. A client that activates its own app to show
-  an overlay ends its hold. Issue 11 keeps the exception for later.
-- Held keys other than modifiers, and several open holds.
+  an overlay ends its hold. Issue
+  [#41](https://github.com/Linkuistics/Koine/issues/41) holds the exception.
+- Held keys other than modifiers, and several open holds. Issue
+  [#43](https://github.com/Linkuistics/Koine/issues/43) holds several open
+  holds.
 - Context menus. They reuse the lifecycle of a hold.
 - Menu invocation, pointer buttons and typing a text string.
 - Pointer control of a window that is not in front. It is its own item in

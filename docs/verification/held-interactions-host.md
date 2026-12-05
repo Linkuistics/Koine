@@ -127,12 +127,18 @@ start, so this record cannot say when that registration began.
   revocation and an orderly stop, in Zed. The probe found that Dia switches to
   the highlighted tab when another app comes to the front during a session
   hold. So in Dia, the end at a change of the front app can change the tab.
+  Issue [#46](https://github.com/Linkuistics/Koine/issues/46) holds this case.
 - **The process route in Dia.** The probe found that Dia reads the session
   keyboard state for its list, so a process hold cannot open it.
 - **The other rows of Dia.** They wait with issue #7.
 - **A crash during a hold.** The test did not walk the recovery that the
-  disclosure states.
+  disclosure states. Issue [#42](https://github.com/Linkuistics/Koine/issues/42)
+  holds that run.
 - **The notarised bundle.** The candidate is the signed bundle that `task app`
-  builds. The release leaf tests the notarised build of 0.9.0.
+  builds. The notarised 0.9.0 bundle passed the
+  [release runs](held-interactions-vm.md#release-checks-on-the-notarised-bundle)
+  in VMs, and no test on Antony's Mac ran it. Issue
+  [#48](https://github.com/Linkuistics/Koine/issues/48) holds that test and
+  the registrations of Launch Services.
 - **What Dia received.** The receipt `SENT` says only that Koine sent the
   events. The tab witness and Antony read the effect in Dia.

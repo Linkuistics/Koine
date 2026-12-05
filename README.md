@@ -76,7 +76,9 @@ Koine 0.9.0 adds holds to app input, with input 1.1.0. A client with `input:cont
 
 Every chord of a hold goes into the event stream of the target. On the process route, the held modifiers go there too. On the session route, Koine posts them at the HID event tap, so every app sees them as down until the hold ends. A session hold needs the target in front, and Koine never brings it to the front.
 
-Koine ends a hold as a cancel when another app comes to the front, after 10 seconds with no call, and when Koine quits. The end on a revocation of the grant comes before the release. The Settings window states the reach of a hold before a person grants `input:control`, and input 1.1.0 requires the host feature `input-disclosures-v1`. The [client guide](docs/client-guide.md#holding-modifier-keys) describes the routes, the ends and the recovery after a crash.
+Koine ends a hold as a cancel when another app comes to the front, or after 10 seconds with no call. It also ends a hold when a person revokes the grant, and when Koine quits. The Settings window states the reach of a hold before a person grants `input:control`, and input 1.1.0 requires the host feature `input-disclosures-v1`. The [client guide](docs/client-guide.md#holding-modifier-keys) describes the routes, the ends and the recovery after a crash.
+
+One VM run accepts holds in Zed on both routes, with each end that Koine chooses. The notarised 0.9.0 bundle passed it too ([record](docs/verification/held-interactions-vm.md)). A scheduled test on Antony's Mac accepts the walk in Dia on the session route ([record](docs/verification/held-interactions-host.md)). In the compatibility pairs, the released 0.8.0 host refuses input 1.1.0 ([record](docs/verification/held-interactions-compatibility.md)).
 
 Koine 0.4.0 implements the
 [selection of independently updated first-party providers](docs/specs/machine.md#first-party-provider-selection)
@@ -86,11 +88,12 @@ Koine recorded the acceptance of this selection before 0.3.0. That acceptance is
 established, except for the parts that need the certificate of a second
 Developer ID team.
 
-Apple notarised Koine 0.8.0. Its six release checks passed in VMs on Apple
+Apple notarised Koine 0.9.0. Its six release checks passed in VMs on Apple
 Silicon that enforce Gatekeeper
-([record](docs/verification/app-menus-acceptance-vm.md#release-checks-on-the-notarised-bundle)).
-Five ran on macOS 27.2.1, and the app menus check ran on macOS 27.0.1. The
-checks of 0.4.0 passed on macOS 27.0.1.
+([record](docs/verification/held-interactions-vm.md#release-checks-on-the-notarised-bundle)).
+Four ran on macOS 27.2.1, and the held interactions check ran on macOS 27.0.1.
+The menu-bar check ran in a clone of the golden macOS 27 image. The checks of
+0.4.0 passed on macOS 27.0.1.
 
 The one supported platform is macOS 26. The runs on macOS 26.5 rest on 0.3.0, and no later run repeated them. The
 "Acceptance status" section of the spec lists what is established, with its

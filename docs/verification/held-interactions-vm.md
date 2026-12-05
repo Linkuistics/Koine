@@ -28,6 +28,10 @@ The design is "Holds" in [the app input spec](../specs/app-input.md). The N
 seam is [held-interactions-compatibility.md](held-interactions-compatibility.md),
 and the probe of the two routes is [hold-probe.md](hold-probe.md).
 
+<!-- tc: depart synonym-rotation because "Confirm" names the operation that ends a hold, and "check" names a test run -->
+The notarised 0.9.0 bundle passed the same run again, with five other release
+checks ([Release checks on the notarised bundle](#release-checks-on-the-notarised-bundle)).
+
 ## Procedure
 
 ```sh
@@ -198,22 +202,61 @@ provider. Nothing else in the script changed. Its background walk showed the
 same behaviour of Zed, with Kilimanjaro highlighted at Confirm and after
 Escape.
 
+## Release checks on the notarised bundle
+
+Koine 0.9.0 shipped as the notarised bundle with CDHash
+`f000ca8e40c8b478e7bf48dd98c868fef3fb5227`. Apple accepted submission
+`53684ece-84d3-490b-90b5-086e50a7ce6e`, and the ticket is stapled. The zip of
+the GitHub release has the SHA-256
+`6c5678c6b5b289a933a6917eb4e42c5ebbf3c802142b880fddcdf2d4edc35ecd`.
+
+The six release checks ran on that bundle on 2026-12-05. The held interactions check
+ran in a clone of the launcher image, with macOS 27.0.1 (26A434). Four other
+checks ran in clones of macOS 27.2.1 (26B131). The menu-bar check ran in a
+clone of `testanyware-golden-macos-27`.
+
+<!-- tc: depart synonym-rotation because "Confirm" names the operation that ends a hold, and "check" names a test run -->
+| Check | Result |
+|---|---|
+| `task app:vm-verify-held-interactions` | Every summary line of the accepted run passed again ([held-interactions-20261205T132643.log](held-interactions-vm/held-interactions-20261205T132643.log)). The guest read Koine 0.9.0 and input 1.1.0. The walk with Confirm switched the tab, and the walk with Cancel left it. Each of the eight ends left the tab unchanged and both keyboard states without Control. |
+| `task app:vm-verify-release` | Passed (`release-20261205T132703.log`). |
+| `task app:vm-verify-grant-workflows` | Passed (`grant-workflows-20261205T133415.log`). |
+| `task app:vm-verify-notarized` | Passed (`notarized-20261205T134059.log`). The bundled desktop 1.0.2, input 1.1.0, menus 1.0.0 and workspace 1.0.2 were `ACTIVE` under quarantine. |
+| `task app:vm-verify-disclosure` | Passed (`disclosure-20261205T134446.log`). Koine served eight disclosures, the two input disclosures among them. |
+| `task app:vm-verify-menu-bar` | Passed (`menu-bar-20261205T134917.log`). This check is about the menu bar item of Koine itself. |
+
+In the held interactions check, only the start tab of Zed differed from the
+accepted run. The key witness again reported Koine's own process as the source
+of the session release. Zed in the background again kept its switcher open
+after Confirm.
+
+The first attempt of the menu-bar check refused before it started a clone,
+because `KOINE_TESTANYWARE_CLI` was not set. The second attempt passed. Every
+other check passed on the first attempt. After each run, the bundle had the
+same CDHash. The transcripts other than the held interactions transcript stay
+in `.build/vm-verify` on the host that ran them.
+
 ## What this does not claim
 
-- **Dia.** A fresh VM stops at Dia's work-email gate. The scheduled test on
-  Antony's Mac walks Dia on the session route, in its own leaf.
+- **Dia.** A fresh VM stops at Dia's work-email gate. The
+  [scheduled test on Antony's Mac](held-interactions-host.md) walks Dia on the
+  session route.
 - **Other apps.** The run holds Control in Zed alone.
 - **The end when the target quits.** The run does not end a hold with
-  `TARGET_ENDED`. L tests cover that end.
+  `TARGET_ENDED`. L tests cover that end. Issue
+  [#47](https://github.com/Linkuistics/Koine/issues/47) holds the VM case.
 - **A crash during a hold.** Koine stops only by its orderly quit in this run.
-  The run does not walk the recovery that the disclosure states.
+  The run does not walk the recovery that the disclosure states. Issue
+  [#42](https://github.com/Linkuistics/Koine/issues/42) holds that run.
 - **A revocation or a quit in Koine's window.** That window comes to the
-  front, so the hold ends with `FRONT_APP_CHANGED` first.
+  front, so the hold ends with `FRONT_APP_CHANGED` first. Issue
+  [#47](https://github.com/Linkuistics/Koine/issues/47) holds this case.
 - **The exact time of the inactivity bound.** The run waits 13 seconds with
   no call. It does not measure when Koine ends the hold after the 10 seconds.
+  Issue [#47](https://github.com/Linkuistics/Koine/issues/47) holds the
+  measurement.
 - **A switch in Zed in the background.** Confirm there leaves the switcher
-  open. Koine reports `CONFIRMED`, because it posted the release.
-- **The notarised bundle.** The run used the signed bundle, which reports
-  version 0.8.0. The release runs the task again on the notarised bundle.
+  open. Koine reports `CONFIRMED`, because it posted the release. Issue
+  [#46](https://github.com/Linkuistics/Koine/issues/46) holds this case.
 - **Another macOS release or keyboard layout.** The guest ran macOS 27.0.1
   with the US layout.
